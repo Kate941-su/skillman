@@ -1,6 +1,6 @@
 # skillman
 
-ローカルの AI エージェント用スキル（`SKILL.md`）とルールを、ブラウザで一覧・閲覧・管理するローカル Web アプリ。Vercel Labs の `skills` CLI（依存パッケージとして同梱）をラップする。利用者は自分だけ（npm には公開していない）。
+ローカルの AI エージェント用スキル（`SKILL.md`）とルールを、ブラウザで一覧・閲覧・管理するローカル Web アプリ。Vercel Labs の `skills` CLI（依存パッケージとして同梱）をラップする。npm に `@kaitokitaya/skillman`（MIT）として公開する（`skillman` は別のパッケージが使っているため scope 付き。コマンド名は `skillman`）。
 
 ## コマンド
 
@@ -9,6 +9,7 @@
 - `npm run build` — `dist/web`（Vite）と `dist/cli.js`（tsup）を作る
 - `npm start` / `skillman` — ビルド済みを起動してブラウザを開く。`--port` `--cwd <Project の基準>` `--lang <en|ja>` `--no-open`
 - `npm link` — `skillman` コマンドとして使えるようにする（一度だけ）
+- リリース: `main` で `npm version <patch|minor|major>` → `npm publish`（`prepublishOnly` が lint・typecheck・test・build を流す。npm のアカウントは `kaitokitaya`、初回は `npm login`）→ `git push --follow-tags`。パッケージに入るのは `dist`・README・LICENSE だけ（`files`）。入る中身は `npm pack --dry-run` で確かめる
 - `npm run lint` / `npm run typecheck` / `npm test`（`npm run test:contract` は本物の skills CLI を動かす契約テストだけ）
 - `npm run skills:upgrade` — skills CLI を最新版に上げて確かめる。落ちたら元に戻す（`-- --keep` で残す、`-- --to <版>`）。手順は `.claude/skills/upgrade-skills-cli`
 
@@ -51,7 +52,6 @@
 
 ## まだ決まっていないこと
 
-- npm に公開するか（公開するならパッケージ名の空き、README、LICENSE、CI）
-- GitHub にリポジトリを作り、CI を入れるか
+- CI を入れるか（リポジトリは GitHub の Kate941-su/skillman。CI は無く、リリースは手元で `prepublishOnly` が確かめる）
 - 対応エージェントを増やすか（CLI は 79 に対応）。Phase 3（SKILL.md の編集、lock の差分、カスタムパス）
 - ルールの新規作成・編集・削除を画面でできるようにするか。サブフォルダの中のルール（`.claude/rules/frontend/*.md`）を扱うか。`CODEX_HOME` を見るか（今は `~/.codex` 固定）

@@ -1,14 +1,40 @@
 {
-  "name": "skillman",
+  "name": "@kaitokitaya/skillman",
   "version": "0.1.0",
-  "private": true,
-  "description": "ローカルの AI エージェント用スキル (SKILL.md) をブラウザで一覧・閲覧・管理する",
+  "description": "Browse and manage local AI agent skills (SKILL.md) and rules for Claude Code, Cursor, Gemini CLI, and Codex in your browser",
+  "keywords": [
+    "skills",
+    "agent-skills",
+    "claude-code",
+    "cursor",
+    "gemini-cli",
+    "codex",
+    "rules",
+    "cli"
+  ],
+  "license": "MIT",
+  "author": "Kaito Kitaya",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kate941-su/skillman.git"
+  },
+  "homepage": "https://github.com/Kate941-su/skillman#readme",
+  "bugs": {
+    "url": "https://github.com/Kate941-su/skillman/issues"
+  },
   "type": "module",
   "bin": {
     "skillman": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "README.en.md"
+  ],
   "engines": {
     "node": ">=22.20.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "dev": "concurrently -k -n server,web \"tsx watch bin/cli.ts --no-open --dev\" \"vite\"",
@@ -19,7 +45,8 @@
     "test": "vitest run",
     "format": "prettier --write",
     "skills:upgrade": "tsx scripts/upgrade-skills.ts",
-    "test:contract": "vitest run test/skills-contract.test.ts"
+    "test:contract": "vitest run test/skills-contract.test.ts",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

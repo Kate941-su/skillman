@@ -20,15 +20,20 @@ A local web app for browsing and managing your AI agent skills (`SKILL.md`) and 
 ## Installation
 
 ```bash
-cd ~/skillman
+npm install -g @kaitokitaya/skillman
+```
+
+This installs the `skillman` command. Run the same command to upgrade. If you switch Node versions with nvm, install it again under the new Node version.
+
+To run from source (for development):
+
+```bash
+git clone https://github.com/Kate941-su/skillman.git
+cd skillman
 npm install
 npm run build
 npm link        # makes the skillman command available (once)
 ```
-
-If you previously ran `npm link` under the old name (`skills-ui`), remove the old command with `npm rm -g skills-ui`, then run `npm link` again.
-
-If you switch Node versions with nvm, the `skillman` command disappears. Run `npm link` again with the new Node version.
 
 ## Starting
 
@@ -111,7 +116,7 @@ mv ~/.agents/.skillman-backup/<timestamp>/global-claude/my-skill ~/.claude/skill
 rm -r ~/.agents/skills/my-skill                    # remove the canonical copy
 ```
 
-Backups are never deleted automatically. When you no longer need them, delete `~/.agents/.skillman-backup/` by hand (the same goes for `~/.agents/.skills-ui-backup/`, used under the old name).
+Backups are never deleted automatically. When you no longer need them, delete `~/.agents/.skillman-backup/` by hand.
 
 ### Adding skills
 
@@ -182,7 +187,7 @@ alwaysApply: false                     # for Cursor; optional (true when there a
 
 ### New versions of the skills CLI
 
-skillman pins the version of the bundled `skills` CLI. At startup (and once a day while it keeps running) it asks the npm registry for the latest version and tells you in the terminal when a newer one is out (at most one request a day; set `SKILLMAN_NO_UPDATE_CHECK=1` to turn this off). When you see the notice, run this in the skillman folder:
+skillman pins the version of the bundled `skills` CLI. If you installed skillman from npm, it moves to a newer `skills` CLI with new skillman releases. When running from source, at startup (and once a day while it keeps running) it asks the npm registry for the latest version and tells you in the terminal when a newer one is out (at most one request a day; set `SKILLMAN_NO_UPDATE_CHECK=1` to turn this off). When you see the notice, run this in the skillman folder:
 
 ```bash
 npm run skills:upgrade
@@ -213,3 +218,7 @@ HOME=/tmp/fakehome node dist/cli.js --cwd /tmp/fakeproj
 UI and message text is not written directly in the code. It goes in `src/shared/i18n/ja.ts` (which defines each key and its parameters) and `src/shared/i18n/en.ts`. The type check catches a key that exists in only one of them.
 
 The UI is built with shadcn/ui and Tailwind CSS. Add components with `npx shadcn@latest add <name>`. The rules for colors and components are in [.claude/rules/ui.md](.claude/rules/ui.md), and the design conventions and folder layout are in [CLAUDE.md](CLAUDE.md) (both in Japanese).
+
+## License
+
+[MIT](LICENSE)

@@ -20,15 +20,20 @@
 ## インストール
 
 ```bash
-cd ~/skillman
+npm install -g @kaitokitaya/skillman
+```
+
+`skillman` コマンドが使えるようになる。新しい版にするときも同じコマンドを実行する。nvm で Node のバージョンを切り替えたときは、切り替えた Node でもう一度入れる。
+
+ソースから使うとき（開発する人向け）:
+
+```bash
+git clone https://github.com/Kate941-su/skillman.git
+cd skillman
 npm install
 npm run build
 npm link        # skillman コマンドを使えるようにする（一度だけ）
 ```
-
-前の名前（`skills-ui`）で `npm link` していたときは、`npm rm -g skills-ui` で古いコマンドを外してから `npm link` し直す。
-
-nvm で Node のバージョンを切り替えると `skillman` コマンドが見つからなくなる。そのときは、切り替えた Node でもう一度 `npm link` する。
 
 ## 起動
 
@@ -111,7 +116,7 @@ mv ~/.agents/.skillman-backup/<日時>/global-claude/my-skill ~/.claude/skills/
 rm -r ~/.agents/skills/my-skill                    # 正本のコピーを消す
 ```
 
-退避したフォルダは自動では消えない。不要になったら `~/.agents/.skillman-backup/` を手で消す（前の名前のときの退避先 `~/.agents/.skills-ui-backup/` も同じ）。
+退避したフォルダは自動では消えない。不要になったら `~/.agents/.skillman-backup/` を手で消す。
 
 ### スキルを追加する
 
@@ -182,7 +187,7 @@ alwaysApply: false                  # Cursor 用。省略可（paths が無け�
 
 ### skills CLI の新しい版
 
-skillman は同梱の `skills` CLI の版を固定している。起動時に（起動したままなら 1 日ごとに）npm のレジストリへ最新版を問い合わせ、新しい版があればターミナルに知らせる（問い合わせは 1 日 1 回まで。止めるときは `SKILLMAN_NO_UPDATE_CHECK=1`）。知らせが出たら、skillman のフォルダで次を実行する:
+skillman は同梱の `skills` CLI の版を固定している。npm から入れた場合は、skillman の新しい版で上がる。ソースから動かしているときは、起動時に（起動したままなら 1 日ごとに）npm のレジストリへ最新版を問い合わせ、新しい版があればターミナルに知らせる（問い合わせは 1 日 1 回まで。止めるときは `SKILLMAN_NO_UPDATE_CHECK=1`）。知らせが出たら、skillman のフォルダで次を実行する:
 
 ```bash
 npm run skills:upgrade
@@ -213,3 +218,7 @@ HOME=/tmp/fakehome node dist/cli.js --cwd /tmp/fakeproj
 画面・メッセージの文言はコードに直接書かず、`src/shared/i18n/ja.ts`（キーと引数の形を決める）と `src/shared/i18n/en.ts` に書く。片方にしか無いキーは型チェックで見つかる。
 
 画面は shadcn/ui と Tailwind CSS で作っている。部品の追加は `npx shadcn@latest add <name>`。色や部品の使い分けのルールは [.claude/rules/ui.md](.claude/rules/ui.md)、設計の約束とフォルダの構成は [CLAUDE.md](CLAUDE.md) にある。
+
+## ライセンス
+
+[MIT](LICENSE)

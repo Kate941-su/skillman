@@ -23,12 +23,15 @@ const PORT_TRIES = 20;
 
 /**
  * 同梱の skills CLI に新しい版が出ていたらターミナルに知らせる（問い合わせは 1 日 1 回まで）。
+ * ソースから動かしているとき（開発者）だけ。
  * ネットにつながらないときは何も出さない。SKILLMAN_NO_UPDATE_CHECK=1 で止める
  */
 function watchSkillsCliUpdate(current: string, t: Translate): void {
   if (process.env.SKILLMAN_NO_UPDATE_CHECK || current === 'unknown') return;
-  // dist/cli.js からも bin/cli.ts からも、1 つ上がリポジトリ
+  // dist/cli.js からも bin/cli.ts からも、1 つ上がリポジトリ。
+  // npm から入れたもの（scripts/ を含めない）では上げられないので知らせない（版は公開する側が上げる）
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  if (!fs.existsSync(path.join(repo, 'scripts', 'upgrade-skills.ts'))) return;
   const check = () =>
     checkSkillsCliUpdate({ current, stateFile: updateStateFile(os.homedir()) })
       .then((u) => {
