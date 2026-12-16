@@ -1,7 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
+import { translate, type Locale } from '../shared/i18n';
+import { requestLocale } from './i18n';
 
-export const TOKEN_HEADER = 'x-skills-ui-token';
+export const TOKEN_HEADER = 'x-skillman-token';
 
 const LOCAL_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
@@ -30,23 +32,21 @@ function isLocalOrigin(origin: string): boolean {
  * - Origin があり、ローカル以外なら拒否（他のサイトからのリクエスト対策）
  * - /api は起動ごとのトークンが無ければ拒否
  */
-export function security(token: string): MiddlewareHandler {
+export function security(token: string, fallbackLocale: Locale): MiddlewareHandler {
   return async (c, next) => {
+    const locale = () => requestLocale(c, fallbackLocale);
     const host = c.req.header('host');
     if (!host || !LOCAL_HOSTNAMES.has(hostnameOf(host))) {
-      return c.json({ error: 'Host が許可されていません' }, 403);
+      return c.json({ error: translate(locale(), 'server.hostNotAllowed') }, 403);
     }
     const origin = c.req.header('origin');
     if (origin && !isLocalOrigin(origin)) {
-      return c.json({ error: 'Origin が許可されていません' }, 403);
+      return c.json({ error: translate(locale(), 'server.originNotAllowed') }, 403);
     }
     if (c.req.path.startsWith('/api/')) {
       const given = c.req.header(TOKEN_HEADER) ?? '';
       if (!safeEqual(given, token)) {
-        return c.json(
-          { error: 'トークンが違います。起動時に表示された URL から開き直してください' },
-          401,
-        );
+        return c.json({ error: translate(locale(), 'server.badToken') }, 401);
       }
     }
     await next();

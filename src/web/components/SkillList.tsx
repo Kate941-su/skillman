@@ -1,5 +1,9 @@
+import { TriangleAlert } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { useI18n } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import type { AgentConfig, SkillSummary } from '../../shared/types';
-import { AGENT_COLORS, Badge } from './ui';
+import { AgentBadge, Message } from './common';
 
 export function SkillList({
   skills,
@@ -18,12 +22,12 @@ export function SkillList({
   error: string | null;
   emptyHint: string;
 }) {
-  if (error) return <div className="p-4 text-sm text-red-600">{error}</div>;
-  if (loading && skills.length === 0)
-    return <div className="p-4 text-sm text-zinc-500">読み込み中…</div>;
-  if (skills.length === 0) return <div className="p-4 text-sm text-zinc-500">{emptyHint}</div>;
+  const { t } = useI18n();
+  if (error) return <Message tone="error">{error}</Message>;
+  if (loading && skills.length === 0) return <Message>{t('web.loading')}</Message>;
+  if (skills.length === 0) return <Message>{emptyHint}</Message>;
   return (
-    <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+    <ul className="divide-y">
       {skills.map((s) => {
         const active = s.links.filter(
           (l) => l.state === 'linked' || l.state === 'canonical' || l.state === 'real',
@@ -34,47 +38,39 @@ export function SkillList({
             <button
               type="button"
               onClick={() => onSelect(s.id)}
-              className={`block w-full px-4 py-3 text-left ${
-                selectedId === s.id
-                  ? 'bg-zinc-100 dark:bg-zinc-800'
-                  : 'hover:bg-zinc-50 dark:hover:bg-zinc-900'
-              }`}
+              className={cn(
+                'block w-full px-4 py-3 text-left transition-colors',
+                selectedId === s.id ? 'bg-accent' : 'hover:bg-accent/50',
+              )}
             >
               <div className="flex items-center gap-2">
                 <span className="truncate font-medium">{s.name}</span>
                 {s.status === 'unmanaged' && (
-                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                    未管理
-                  </Badge>
+                  <Badge variant="warning">{t('web.badge.unmanaged')}</Badge>
                 )}
                 {s.status === 'conflict' && (
-                  <Badge className="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
-                    競合
-                  </Badge>
+                  <Badge variant="destructive">{t('web.badge.conflict')}</Badge>
                 )}
                 {broken && (
-                  <span className="text-amber-600" title="リンク切れがあります">
-                    ⚠
-                  </span>
+                  <TriangleAlert
+                    className="size-4 shrink-0 text-warning"
+                    aria-label={t('web.brokenLinks')}
+                  />
                 )}
-                {s.hasUpdate && (
-                  <Badge className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
-                    更新あり
-                  </Badge>
-                )}
+                {s.hasUpdate && <Badge variant="info">{t('web.badge.hasUpdate')}</Badge>}
               </div>
               {s.description && (
-                <div className="mt-0.5 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                   {s.description}
                 </div>
               )}
               {active.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {active.map((l) => (
-                    <Badge key={l.agentId} className={AGENT_COLORS[l.agentId]}>
+                    <AgentBadge key={l.agentId} agentId={l.agentId}>
                       {agents.find((a) => a.id === l.agentId)?.name ?? l.agentId}
-                      {l.state === 'real' && '（実体）'}
-                    </Badge>
+                      {l.state === 'real' && t('web.realSuffix')}
+                    </AgentBadge>
                   ))}
                 </div>
               )}

@@ -7,23 +7,40 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index';
+import { envLocale } from '../src/server/envLocale';
+import { resolveLocale, translator, type Translate } from '../src/shared/i18n';
 import { runSkills } from '../src/server/services/cliRunner';
 import { loadLockIndex } from '../src/server/services/lock';
-
-const HELP = `skills-ui: ローカルの AI エージェント用スキルをブラウザで管理する
-
-使い方: skills-ui [オプション]
-
-  --port <番号>   待ち受けるポート（既定: 3456。使われていれば次の番号）
-  --cwd <パス>    Project スコープの基準ディレクトリ（既定: 今いるディレクトリ）
-  --no-open       ブラウザを自動で開かない
-  --dev           開発用（Vite の dev サーバー http://localhost:5173 から使う）
-  -h, --help      この説明を表示
-`;
+import {
+  CHECK_INTERVAL_MS,
+  checkSkillsCliUpdate,
+  updateStateFile,
+} from '../src/server/services/skillsCliUpdate';
 
 const DEV_TOKEN = 'dev';
 const DEV_WEB_URL = 'http://127.0.0.1:5173';
 const PORT_TRIES = 20;
+
+/**
+ * 同梱の skills CLI に新しい版が出ていたらターミナルに知らせる（問い合わせは 1 日 1 回まで）。
+ * ネットにつながらないときは何も出さない。SKILLMAN_NO_UPDATE_CHECK=1 で止める
+ */
+function watchSkillsCliUpdate(current: string, t: Translate): void {
+  if (process.env.SKILLMAN_NO_UPDATE_CHECK || current === 'unknown') return;
+  // dist/cli.js からも bin/cli.ts からも、1 つ上がリポジトリ
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const check = () =>
+    checkSkillsCliUpdate({ current, stateFile: updateStateFile(os.homedir()) })
+      .then((u) => {
+        if (!u.hasUpdate) return;
+        console.log(`\n${t('cli.skillsUpdate', { current: u.current, latest: u.latest })}`);
+        console.log(`  cd ${repo} && npm run skills:upgrade\n`);
+      })
+      .catch(() => {});
+  void check();
+  // 起動したままでも 1 日 1 回確かめる（前回から 24 時間たっていなければ前回の結果を使う）
+  setInterval(() => void check(), CHECK_INTERVAL_MS).unref();
+}
 
 async function skillsCliVersion(): Promise<string> {
   try {
@@ -50,25 +67,34 @@ async function main(): Promise<void> {
     options: {
       port: { type: 'string', default: '3456' },
       cwd: { type: 'string' },
+      lang: { type: 'string' },
       open: { type: 'boolean', default: true },
       dev: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
     allowNegative: true,
   });
+  const langOk = values.lang === undefined || resolveLocale(values.lang) !== null;
+  const locale = (values.lang && resolveLocale(values.lang)) || envLocale();
+  const t = translator(locale);
+  if (!langOk) {
+    console.error(t('cli.badLang', { value: values.lang ?? '' }));
+    process.exit(1);
+  }
+
   if (values.help) {
-    process.stdout.write(HELP);
+    process.stdout.write(t('cli.help'));
     return;
   }
 
   const cwd = path.resolve(values.cwd ?? process.cwd());
   if (!fs.existsSync(cwd)) {
-    console.error(`--cwd のディレクトリがありません: ${cwd}`);
+    console.error(t('cli.cwdMissing', { path: cwd }));
     process.exit(1);
   }
   const startPort = Number(values.port);
   if (!Number.isInteger(startPort) || startPort <= 0 || startPort > 65535) {
-    console.error(`--port が不正です: ${values.port}`);
+    console.error(t('cli.badPort', { value: values.port }));
     process.exit(1);
   }
 
@@ -76,16 +102,17 @@ async function main(): Promise<void> {
   const token = dev ? DEV_TOKEN : randomBytes(24).toString('base64url');
   const webRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), 'web');
   if (!dev && !fs.existsSync(path.join(webRoot, 'index.html'))) {
-    console.error('画面のファイル（dist/web）がありません。先に npm run build を実行してください');
+    console.error(t('cli.noWebFiles'));
     process.exit(1);
   }
 
+  const cliVersion = await skillsCliVersion();
   const app = createApp({
-    env: { cwd, home: os.homedir(), platform: process.platform },
+    env: { cwd, home: os.homedir(), platform: process.platform, locale },
     token,
-    loadLock: loadLockIndex,
+    loadLock: (dir) => loadLockIndex(dir, locale),
     runSkills,
-    skillsCliVersion: await skillsCliVersion(),
+    skillsCliVersion: cliVersion,
     webRoot: dev ? undefined : webRoot,
     state: {},
   });
@@ -102,21 +129,20 @@ async function main(): Promise<void> {
         port++;
         continue;
       }
-      console.error(`ポート ${port} で起動できませんでした:`, (e as Error).message);
+      console.error(t('cli.listenFailed', { port }), (e as Error).message);
       process.exit(1);
     }
   }
 
   const url = `${dev ? DEV_WEB_URL : `http://127.0.0.1:${port}`}/?token=${token}`;
-  console.log(`skills-ui を起動しました（Project: ${cwd}）`);
+  console.log(t('cli.started', { cwd }));
   console.log(`  ${url}`);
-  console.log('  終了するには Ctrl+C');
+  console.log(`  ${t('cli.quitHint')}`);
   if (values.open && !dev) {
     const { default: open } = await import('open');
-    await open(url).catch(() =>
-      console.warn('ブラウザを開けませんでした。上の URL を開いてください'),
-    );
+    await open(url).catch(() => console.warn(t('cli.openFailed')));
   }
+  watchSkillsCliUpdate(cliVersion, t);
 }
 
 void main();

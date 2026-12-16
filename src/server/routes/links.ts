@@ -27,14 +27,11 @@ export function linksRoutes(deps: AppDeps): Hono {
     const scope = parseScope(body.scope);
     const enabled = parseBoolean(body.enabled, 'enabled');
     if (isCanonicalDir(deps.env, agentId, scope)) {
-      throw new HttpError(
-        400,
-        'このエージェントのフォルダは正本そのものなので、リンクの切り替えはできません',
-      );
+      throw new HttpError(400, 'server.link.agentDirIsCanonical');
     }
     if (enabled && readsCanonical(agentId)) {
       // 正本と自分のフォルダの両方から同じスキルが見えて重複するため
-      throw new HttpError(400, 'このエージェントは正本を直接読むので、リンクは要りません');
+      throw new HttpError(400, 'server.link.readsCanonical');
     }
     const canonicalPath = path.join(canonicalDir(deps.env, scope), id);
     const entryPath = path.join(agentDir(deps.env, agentId, scope), id);

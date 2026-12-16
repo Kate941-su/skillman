@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { CheckResult } from '../../shared/types';
 import { streamCli } from '../api';
+import { useI18n } from '../lib/i18n';
 import type { Job } from '../components/TerminalLog';
 
 export interface JobOutcome {
@@ -10,6 +11,7 @@ export interface JobOutcome {
 
 /** SSE で skills CLI を動かし、ログを Job に溜める */
 export function useCliJob() {
+  const { t } = useI18n();
   const [job, setJob] = useState<Job | null>(null);
 
   const run = useCallback(
@@ -23,19 +25,19 @@ export function useCliJob() {
             setJob((j) => j && { ...j, lines: [...j.lines, { stream: ev.stream, line: ev.line }] });
           } else if (ev.type === 'done') {
             outcome = { ok: ev.ok, check: ev.check };
-            message = ev.ok ? '完了しました' : `失敗しました（終了コード ${ev.code}）`;
+            message = ev.ok ? t('web.job.done') : t('web.job.failed', { code: ev.code });
           } else {
-            message = `エラー: ${ev.message}`;
+            message = t('web.job.error', { message: ev.message });
           }
         });
-        if (!message) message = '接続が切れました';
+        if (!message) message = t('web.job.disconnected');
       } catch (e) {
-        message = `エラー: ${e instanceof Error ? e.message : String(e)}`;
+        message = t('web.job.error', { message: e instanceof Error ? e.message : String(e) });
       }
       setJob((j) => j && { ...j, running: false, result: { ok: outcome.ok, message } });
       return outcome;
     },
-    [],
+    [t],
   );
 
   const clear = useCallback(() => setJob(null), []);

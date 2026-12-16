@@ -1,6 +1,7 @@
+import { DEFAULT_LOCALE, LOCALE_HEADER, type Locale } from '../shared/i18n';
 import type { CliEvent } from '../shared/types';
 
-const TOKEN_KEY = 'skills-ui-token';
+const TOKEN_KEY = 'skillman-token';
 
 /** 起動時の URL の ?token= を sessionStorage に移し、URL からは消す */
 function initToken(): string {
@@ -15,6 +16,12 @@ function initToken(): string {
 }
 
 const token = initToken();
+let locale: Locale = DEFAULT_LOCALE;
+
+/** サーバーのエラーメッセージの言語（I18nProvider が決める） */
+export function setApiLocale(l: Locale): void {
+  locale = l;
+}
 
 export class ApiRequestError extends Error {
   constructor(
@@ -37,7 +44,11 @@ async function errorOf(res: Response): Promise<ApiRequestError> {
 }
 
 function headers(): HeadersInit {
-  return { 'x-skills-ui-token': token, 'content-type': 'application/json' };
+  return {
+    'x-skillman-token': token,
+    [LOCALE_HEADER]: locale,
+    'content-type': 'application/json',
+  };
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

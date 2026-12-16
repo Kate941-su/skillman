@@ -61,14 +61,12 @@ describe('setLink', () => {
   });
   it('実体フォルダは外さないし、上書きもしない', async () => {
     await writeSkill(entry, 'foo');
-    await expect(setLink(entry, canonical, false, 'dir')).rejects.toThrow(
-      /シンボリックリンクではない/,
-    );
-    await expect(setLink(entry, canonical, true, 'dir')).rejects.toThrow(/実体フォルダ/);
+    await expect(setLink(entry, canonical, false, 'dir')).rejects.toThrow(/not a symbolic link/);
+    await expect(setLink(entry, canonical, true, 'dir')).rejects.toThrow(/real folder/);
     expect((await fs.stat(path.join(entry, 'SKILL.md'))).isFile()).toBe(true);
   });
   it('正本が無ければリンクを張らない', async () => {
     await fs.rm(canonical, { recursive: true });
-    await expect(setLink(entry, canonical, true, 'dir')).rejects.toThrow(/正本/);
+    await expect(setLink(entry, canonical, true, 'dir')).rejects.toThrow(/canonical/);
   });
 });

@@ -86,23 +86,23 @@ export async function buildFileTree(root: string): Promise<SkillFileNode[]> {
  */
 export async function readSkillFile(root: string, relPath: string): Promise<FileContent> {
   if (!relPath || relPath.includes('\0') || path.isAbsolute(relPath)) {
-    throw new HttpError(400, 'パスが不正です');
+    throw new HttpError(400, 'server.read.badPath');
   }
   const realRoot = await fs.realpath(root);
   const target = path.resolve(realRoot, relPath);
-  if (!isInside(realRoot, target)) throw new HttpError(403, 'スキルのフォルダの外は読めません');
+  if (!isInside(realRoot, target)) throw new HttpError(403, 'server.read.outsideSkill');
   let realTarget: string;
   try {
     realTarget = await fs.realpath(target);
   } catch (e) {
-    if (isErrnoCode(e, 'ENOENT')) throw new HttpError(404, 'ファイルがありません');
+    if (isErrnoCode(e, 'ENOENT')) throw new HttpError(404, 'server.read.fileNotFound');
     throw e;
   }
   if (!isInside(realRoot, realTarget)) {
-    throw new HttpError(403, 'スキルのフォルダの外を指すリンクは読めません');
+    throw new HttpError(403, 'server.read.linkOutsideSkill');
   }
   const st = await fs.stat(realTarget);
-  if (!st.isFile()) throw new HttpError(400, 'ファイルではありません');
+  if (!st.isFile()) throw new HttpError(400, 'server.read.notAFile');
   const normalized = path.relative(realRoot, target).split(path.sep).join('/');
   const language = languageOf(normalized);
   if (st.size > MAX_PREVIEW_BYTES) {

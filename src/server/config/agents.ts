@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { Locale } from '../../shared/i18n';
 import type { AgentConfig, AgentId, Scope } from '../../shared/types';
 
 /** サーバーが扱う場所の基準 */
@@ -7,6 +8,8 @@ export interface Env {
   cwd: string;
   home: string;
   platform: NodeJS.Platform;
+  /** サーバーの言語（CLI の出力、画面が言語を送らないときのエラー、ルールの書き出しの文） */
+  locale: Locale;
 }
 
 interface AgentDef {
@@ -65,7 +68,7 @@ export const CANONICAL_AGENT: AgentId = 'codex';
 
 const CANONICAL_REL = '.agents/skills';
 
-function base(env: Env, scope: Scope): string {
+export function base(env: Env, scope: Scope): string {
   return scope === 'global' ? env.home : env.cwd;
 }
 
@@ -74,7 +77,7 @@ export function canonicalDir(env: Env, scope: Scope): string {
 }
 
 export function backupDir(env: Env): string {
-  return path.join(env.home, '.agents', '.skills-ui-backup');
+  return path.join(env.home, '.agents', '.skillman-backup');
 }
 
 function def(id: AgentId): AgentDef {
@@ -107,6 +110,10 @@ export function agentConfigs(env: Env): AgentConfig[] {
     projectDir: agentDir(env, d.id, 'project'),
     canonicalIn: d.readsCanonical ? ['global', 'project'] : [],
   }));
+}
+
+export function agentName(id: AgentId): string {
+  return def(id).name;
 }
 
 export function cliNameOf(id: AgentId): string {

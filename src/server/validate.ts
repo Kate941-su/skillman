@@ -17,37 +17,39 @@ const REPO_PATTERNS = [
 
 export function parseScope(v: unknown): Scope {
   if (typeof v === 'string' && (SCOPES as readonly string[]).includes(v)) return v as Scope;
-  throw new HttpError(400, 'scope は global か project を指定してください');
+  throw new HttpError(400, 'server.invalidScope');
 }
 
 export function parseAgentId(v: unknown): AgentId {
   if (typeof v === 'string' && (AGENT_IDS as readonly string[]).includes(v)) return v as AgentId;
-  throw new HttpError(400, `不明なエージェントです: ${String(v)}`);
+  throw new HttpError(400, 'server.unknownAgent', { value: String(v) });
 }
 
 export function parseSkillId(v: unknown): string {
   if (typeof v === 'string' && SKILL_ID.test(v)) return v;
-  throw new HttpError(400, 'スキル名に使えない文字が含まれています');
+  throw new HttpError(400, 'server.invalidSkillName');
+}
+
+export function parseRuleId(v: unknown): string {
+  if (typeof v === 'string' && SKILL_ID.test(v)) return v;
+  throw new HttpError(400, 'server.invalidRuleName');
 }
 
 export function parseSkillSelector(v: unknown): string {
   if (typeof v === 'string' && SKILL_SELECTOR.test(v)) return v;
-  throw new HttpError(400, `スキル名の指定が不正です: ${String(v)}`);
+  throw new HttpError(400, 'server.invalidSkillSelector', { value: String(v) });
 }
 
 export function parseRepo(v: unknown): string {
-  if (typeof v !== 'string') throw new HttpError(400, 'リポジトリを指定してください');
+  if (typeof v !== 'string') throw new HttpError(400, 'server.repoRequired');
   const repo = v.trim();
   if (repo.length > 300 || repo.includes('..') || !REPO_PATTERNS.some((re) => re.test(repo))) {
-    throw new HttpError(
-      400,
-      'リポジトリは owner/repo、https://github.com/owner/repo、git@github.com:owner/repo.git の形で指定してください',
-    );
+    throw new HttpError(400, 'server.invalidRepo');
   }
   return repo;
 }
 
 export function parseBoolean(v: unknown, name: string): boolean {
   if (typeof v === 'boolean') return v;
-  throw new HttpError(400, `${name} は true か false を指定してください`);
+  throw new HttpError(400, 'server.invalidBoolean', { name });
 }
