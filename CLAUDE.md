@@ -34,6 +34,7 @@
 - **リンクが要るのは Claude Code だけ。** skills CLI 1.11.0 では Cursor・Gemini CLI・Codex は Global でも Project でも正本を直接読む（`config/agents.ts` の `readsCanonical`）。この 3 つにリンクを張ると同じスキルが 2 回見えるので、張らない（残っているリンクを外すことだけできる）。CLI を上げたらここが変わっていないか確かめる
 - 一覧は正本と各エージェントのフォルダを合わせて作る。`SKILL.md` のあるフォルダだけがスキル。`.` で始まるものと `synced`（Claude の同期フォルダ）は除く
 - エージェント側の実体フォルダ（未管理）は「正本へ移す」で移せる: コピー → 照合 → 元を `~/.agents/.skillman-backup/<日時>/` へ退避 → 元の場所にリンク。失敗したら戻す。元のフォルダは消さない
+- リンクは `createLink`（`services/symlink.ts`）で張り、リンク先は相対パスで書く（Project をコミットしても切れないように。リンクを置くフォルダと正本のフォルダの realpath から計算する。Windows の junction だけ絶対パス）。前に絶対パスで張ったリンクも `linked` と見なす
 - リンクを外すときは、シンボリックリンクであることを確かめてから `unlink` する。実体フォルダは消さない
 - 削除（`skills remove`）は lock に載っているスキルだけ。手で置いたスキルはこのアプリから消さない
 - **skills CLI の版は `package.json` で番号どおりに固定する**（`^` を付けない）。skillman は CLI の出力やエージェントの定義に頼っているので、上げるのは `npm run skills:upgrade` で契約テスト（`test/skills-contract.test.ts`）を通してから。新しい頼りどころを足したら契約テストにも足す。起動時に npm のレジストリへ 1 日 1 回だけ最新版を問い合わせ（`services/skillsCliUpdate.ts`、記録は `~/.agents/.skillman-update-check.json`、`SKILLMAN_NO_UPDATE_CHECK=1` で止める）、新しい版があればターミナルに知らせる

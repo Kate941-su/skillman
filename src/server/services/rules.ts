@@ -39,7 +39,7 @@ import {
   type BlockEntry,
   type ParsedRule,
 } from './ruleFormat';
-import { inspectEntry, setLink } from './symlink';
+import { createLink, inspectEntry, setLink } from './symlink';
 
 const SEARCH_TEXT_LIMIT = 20_000;
 const RULE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -531,7 +531,7 @@ export async function adoptRule(
   // 4. 元の場所
   try {
     if (after === 'link') {
-      await fs.symlink(canonicalPath, sourcePath, 'file');
+      await createLink(canonicalPath, sourcePath, 'file');
     } else {
       const generated = renderCursorRule(
         parseRule(content),
