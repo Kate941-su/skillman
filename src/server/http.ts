@@ -7,5 +7,5 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   } catch {
     // 下で 400
   }
-  throw new HttpError(400, 'JSON の本文が必要です');
+  throw new HttpError(400, 'server.jsonBodyRequired');
 }

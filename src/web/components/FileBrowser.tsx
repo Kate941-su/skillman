@@ -1,7 +1,12 @@
+import { File, FileSymlink, FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { formatSize } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import type { FileContent, Scope, SkillFileNode } from '../../shared/types';
 import { api, qs } from '../api';
 import { CodeView } from './CodeView';
+import { Message } from './common';
 
 function Tree({
   nodes,
@@ -14,6 +19,7 @@ function Tree({
   onSelect: (p: string) => void;
   depth?: number;
 }) {
+  const { t } = useI18n();
   return (
     <ul>
       {nodes.map((n) => (
@@ -21,10 +27,11 @@ function Tree({
           {n.type === 'directory' ? (
             <>
               <div
-                className="truncate py-0.5 text-zinc-500"
+                className="flex items-center gap-1.5 truncate py-1 text-muted-foreground"
                 style={{ paddingLeft: depth * 12 + 8 }}
               >
-                ▾ {n.name}/
+                <FolderOpen className="size-3.5 shrink-0" />
+                {n.name}
               </div>
               {n.children && (
                 <Tree
@@ -39,28 +46,25 @@ function Tree({
             <button
               type="button"
               onClick={() => onSelect(n.path)}
-              className={`block w-full truncate py-0.5 text-left ${
-                selected === n.path
-                  ? 'bg-zinc-200 dark:bg-zinc-800'
-                  : 'hover:bg-zinc-100 dark:hover:bg-zinc-900'
-              }`}
+              className={cn(
+                'flex w-full items-center gap-1.5 truncate py-1 text-left transition-colors',
+                selected === n.path ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
+              )}
               style={{ paddingLeft: depth * 12 + 8 }}
-              title={n.type === 'symlink' ? 'シンボリックリンク' : n.path}
+              title={n.type === 'symlink' ? t('web.files.symlink') : n.path}
             >
+              {n.type === 'symlink' ? (
+                <FileSymlink className="size-3.5 shrink-0 text-muted-foreground" />
+              ) : (
+                <File className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
               {n.name}
-              {n.type === 'symlink' && ' ↪'}
             </button>
           )}
         </li>
       ))}
     </ul>
   );
-}
-
-function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export function FileBrowser({
@@ -72,6 +76,7 @@ export function FileBrowser({
   skillId: string;
   files: SkillFileNode[];
 }) {
+  const { t } = useI18n();
   // SkillDetail はスキルごとに作り直されるので、選択はここで持つだけでよい
   const [selected, setSelected] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<{ path: string; file?: FileContent; error?: string } | null>(
@@ -101,28 +106,20 @@ export function FileBrowser({
   const error = current?.error ?? null;
 
   return (
-    <div className="flex min-h-80 overflow-hidden rounded-md border border-zinc-200 dark:border-zinc-800">
-      <div className="w-56 shrink-0 overflow-y-auto border-r border-zinc-200 py-2 font-mono text-xs dark:border-zinc-800">
+    <div className="flex min-h-80 overflow-hidden rounded-lg border bg-card">
+      <div className="w-56 shrink-0 overflow-y-auto border-r py-2 font-mono text-xs">
         <Tree nodes={files} selected={selected} onSelect={setSelected} />
       </div>
       <div className="min-w-0 flex-1 overflow-auto">
-        {error && <div className="p-4 text-sm text-red-600">{error}</div>}
-        {!error && !file && (
-          <div className="p-4 text-sm text-zinc-500">
-            {selected ? '読み込み中…' : '左のファイルを選ぶと中身を表示します'}
-          </div>
-        )}
+        {error && <Message tone="error">{error}</Message>}
+        {!error && !file && <Message>{selected ? t('web.loading') : t('web.files.pick')}</Message>}
         {file && (
           <>
-            <div className="border-b border-zinc-200 px-4 py-1.5 font-mono text-xs text-zinc-500 dark:border-zinc-800">
+            <div className="border-b px-4 py-1.5 font-mono text-xs text-muted-foreground">
               {file.path} · {formatSize(file.size)}
             </div>
-            {file.binary && (
-              <div className="p-4 text-sm text-zinc-500">バイナリファイルなので表示しません</div>
-            )}
-            {file.tooLarge && (
-              <div className="p-4 text-sm text-zinc-500">1 MB を超えるので表示しません</div>
-            )}
+            {file.binary && <Message>{t('web.files.binary')}</Message>}
+            {file.tooLarge && <Message>{t('web.files.tooLarge')}</Message>}
             {file.content !== null && <CodeView code={file.content} language={file.language} />}
           </>
         )}

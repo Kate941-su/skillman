@@ -33,7 +33,7 @@ export function skillsRoutes(deps: AppDeps): Hono {
     const body = await readJson(c.req.raw);
     const scope = parseScope(body.scope);
     const repo = parseRepo(body.repo);
-    if (!Array.isArray(body.agents)) throw new HttpError(400, 'agents は配列で指定してください');
+    if (!Array.isArray(body.agents)) throw new HttpError(400, 'server.agentsMustBeArray');
     // 正本には必ず入れる（Codex を渡すと正本に入る）。選んだエージェントにはリンクを張る
     const agents = [...new Set([...body.agents.map(parseAgentId), CANONICAL_AGENT])];
     const skillNames = Array.isArray(body.skillNames)
@@ -60,7 +60,7 @@ export function skillsRoutes(deps: AppDeps): Hono {
     const scope = parseScope(c.req.query('scope'));
     const id = parseSkillId(c.req.param('id'));
     const summary = await getSkillSummary(deps.env, scope, id, await extras());
-    if (!summary.rootPath) throw new HttpError(404, 'このスキルのフォルダが読めません');
+    if (!summary.rootPath) throw new HttpError(404, 'server.skillFolderUnreadable');
     return c.json(await readSkillFile(summary.rootPath, c.req.query('path') ?? ''));
   });
 
@@ -69,10 +69,9 @@ export function skillsRoutes(deps: AppDeps): Hono {
     const id = parseSkillId(c.req.param('id'));
     const summary = await getSkillSummary(deps.env, scope, id, await extras());
     if (!summary.managedByCli) {
-      throw new HttpError(409, 'skills CLI で入れたスキルではないので、ここからは削除できません');
+      throw new HttpError(409, 'server.notInstalledByCli');
     }
-    if (!tryAcquire())
-      throw new HttpError(409, '別の処理を実行中です。終わってからやり直してください');
+    if (!tryAcquire()) throw new HttpError(409, 'server.busy');
     try {
       const lines: string[] = [];
       const code = await deps.runSkills(buildRemoveArgs(id, scope), {
@@ -89,8 +88,7 @@ export function skillsRoutes(deps: AppDeps): Hono {
 }
 
 function runCli(c: Context, deps: AppDeps, args: string[], checkOnly: boolean) {
-  if (!tryAcquire())
-    throw new HttpError(409, '別の処理を実行中です。終わってからやり直してください');
+  if (!tryAcquire()) throw new HttpError(409, 'server.busy');
   const controller = new AbortController();
   return streamSSE(c, async (stream) => {
     stream.onAbort(() => controller.abort());

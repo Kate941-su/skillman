@@ -42,7 +42,7 @@ function req(p: string, init: RequestInit = {}, headers: Record<string, string> 
     ...init,
     headers: {
       host: '127.0.0.1:3456',
-      'x-skills-ui-token': TOKEN,
+      'x-skillman-token': TOKEN,
       'content-type': 'application/json',
       ...headers,
     },
@@ -76,6 +76,25 @@ describe('API', () => {
     ]);
     const d = await (await req('/api/skills/tracked?scope=global')).json();
     expect(d.markdownBody).toContain('# tracked');
+  });
+
+  it('エラーは画面が送った言語、無ければ Accept-Language、どちらも無ければサーバーの言語で返す', async () => {
+    const error = async (headers: Record<string, string>) =>
+      ((await (await req('/api/skills', {}, headers)).json()) as { error: string }).error;
+    expect(await error({ 'x-skillman-locale': 'en' })).toBe('scope must be global or project');
+    expect(await error({ 'accept-language': 'en-US,en;q=0.9' })).toBe(
+      'scope must be global or project',
+    );
+    expect(await error({})).toBe('scope は global か project を指定してください');
+    const denied = await req(
+      '/api/skills?scope=global',
+      {},
+      {
+        'x-skillman-token': 'wrong',
+        'x-skillman-locale': 'en',
+      },
+    );
+    expect(((await denied.json()) as { error: string }).error).toMatch(/^Invalid token/);
   });
 
   it('scope が無ければ 400、不正な id は 400', async () => {
@@ -159,5 +178,54 @@ describe('API', () => {
   it('ファイル API で外に出られない', async () => {
     const res = await req('/api/skills/tracked/file?scope=global&path=../../../../etc/passwd');
     expect(res.status).toBe(403);
+  });
+});
+
+describe('ルールの API', () => {
+  it('一覧・書き出し・正本へ移す', async () => {
+    await fs.mkdir(path.join(sb.env.home, '.claude/rules'), { recursive: true });
+    await fs.writeFile(path.join(sb.env.home, '.claude/rules/lang.md'), '# 言語\n');
+
+    const ctx = await (await req('/api/context')).json();
+    expect(ctx.rules.canonical.global).toBe(path.join(sb.env.home, '.agents/rules'));
+
+    let list = await (await req('/api/rules?scope=global')).json();
+    expect(list.map((r: { id: string; status: string }) => [r.id, r.status])).toEqual([
+      ['lang', 'unmanaged'],
+    ]);
+
+    const adopt = await req('/api/rules/lang/adopt', {
+      method: 'POST',
+      body: JSON.stringify({ scope: 'global', fromAgent: 'claude' }),
+    });
+    expect(adopt.status).toBe(200);
+
+    const put = await req('/api/rules/lang/targets/codex', {
+      method: 'PUT',
+      body: JSON.stringify({ scope: 'global', enabled: true }),
+    });
+    expect((await put.json()).state).toBe('exported');
+    expect(await fs.readFile(path.join(sb.env.home, '.codex/AGENTS.md'), 'utf8')).toContain(
+      '# 言語',
+    );
+
+    // Cursor の Global は書き出せない
+    const cursor = await req('/api/rules/lang/targets/cursor', {
+      method: 'PUT',
+      body: JSON.stringify({ scope: 'global', enabled: true }),
+    });
+    expect(cursor.status).toBe(400);
+
+    list = await (await req('/api/rules?scope=global')).json();
+    expect(list[0].status).toBe('managed');
+    const sync = await req('/api/rules/sync', {
+      method: 'POST',
+      body: JSON.stringify({ scope: 'global' }),
+    });
+    expect((await sync.json()).updated).toEqual([]);
+  });
+
+  it('ルール名に使えない文字は 400', async () => {
+    expect((await req('/api/rules/..%2Fx?scope=global')).status).toBe(400);
   });
 });

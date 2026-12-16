@@ -29,7 +29,7 @@ describe('adoptSkill', () => {
     // フォルダ内のリンクはリンクのまま
     expect(await fs.readlink(path.join(r.canonicalPath, 'inner-link'))).toBe('scripts/run.sh');
     expect(await fs.readFile(path.join(r.backupPath, 'SKILL.md'), 'utf8')).toContain('mine');
-    expect(r.backupPath).toContain(path.join('.agents', '.skills-ui-backup'));
+    expect(r.backupPath).toContain(path.join('.agents', '.skillman-backup'));
 
     const [s] = await listSkillSummaries(sb.env, 'global', { lock: new Map() });
     expect(s).toMatchObject({ id: 'mine', status: 'managed' });

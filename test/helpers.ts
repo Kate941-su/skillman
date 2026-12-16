@@ -10,14 +10,14 @@ export interface Sandbox {
 }
 
 export async function makeSandbox(): Promise<Sandbox> {
-  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'skills-ui-test-')));
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'skillman-test-')));
   const home = path.join(root, 'home');
   const cwd = path.join(root, 'project');
   await fs.mkdir(home, { recursive: true });
   await fs.mkdir(cwd, { recursive: true });
   return {
     root,
-    env: { home, cwd, platform: process.platform },
+    env: { home, cwd, platform: process.platform, locale: 'ja' },
     cleanup: () => fs.rm(root, { recursive: true, force: true }),
   };
 }

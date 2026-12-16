@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
+// main.tsx が <html class="dark"> を付け外しする
 const theme = () =>
-  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'github-dark' : 'github-light';
+  document.documentElement.classList.contains('dark') ? 'github-dark' : 'github-light';
 
 /** shiki でハイライトする。読み込みや言語の解決に失敗したらそのまま表示 */
 export function CodeView({ code, language }: { code: string; language: string }) {

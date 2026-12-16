@@ -146,7 +146,7 @@ export async function getSkillSummary(
   extras: CatalogExtras,
 ): Promise<SkillSummary> {
   const s = await inspectSkill(env, scope, id, extras);
-  if (!s) throw new HttpError(404, `スキル ${id} が見つかりません`);
+  if (!s) throw new HttpError(404, 'server.skillNotFound', { id });
   return s;
 }
 

@@ -46,7 +46,7 @@ async function treeStats(dir: string): Promise<TreeStats> {
   return stats;
 }
 
-async function exists(p: string): Promise<boolean> {
+export async function exists(p: string): Promise<boolean> {
   try {
     await fs.lstat(p);
     return true;
@@ -57,7 +57,7 @@ async function exists(p: string): Promise<boolean> {
 }
 
 /** rename し、別ボリュームで rename できないときはコピーしてから消す */
-async function move(from: string, to: string): Promise<void> {
+export async function move(from: string, to: string): Promise<void> {
   await fs.mkdir(path.dirname(to), { recursive: true });
   try {
     await fs.rename(from, to);
@@ -73,7 +73,7 @@ async function move(from: string, to: string): Promise<void> {
   }
 }
 
-function timestamp(now: Date): string {
+export function timestamp(now: Date): string {
   return now.toISOString().replace(/[:.]/g, '-');
 }
 
@@ -108,7 +108,7 @@ export async function adoptSkill(
   now = new Date(),
 ): Promise<AdoptResult> {
   if (isCanonicalDir(env, fromAgent, scope)) {
-    throw new HttpError(400, 'このエージェントのフォルダはすでに正本です');
+    throw new HttpError(400, 'server.adopt.alreadyCanonical');
   }
   const { sourcePath, canonicalPath, backupPath, linkBack } = adoptPlan(
     env,
@@ -122,19 +122,19 @@ export async function adoptSkill(
   try {
     st = await fs.lstat(sourcePath);
   } catch {
-    throw new HttpError(404, `${sourcePath} がありません`);
+    throw new HttpError(404, 'server.adopt.sourceMissing', { path: sourcePath });
   }
   if (st.isSymbolicLink() || !st.isDirectory()) {
-    throw new HttpError(409, `${sourcePath} は実体フォルダではありません`);
+    throw new HttpError(409, 'server.adopt.notRealFolder', { path: sourcePath });
   }
   if (!(await hasSkillMd(sourcePath))) {
-    throw new HttpError(409, `${sourcePath} に SKILL.md がありません`);
+    throw new HttpError(409, 'server.adopt.noSkillMd', { path: sourcePath });
   }
   if (await exists(canonicalPath)) {
-    throw new HttpError(409, `正本に同じ名前のもの（${canonicalPath}）がすでにあります`);
+    throw new HttpError(409, 'server.adopt.canonicalExists', { path: canonicalPath });
   }
   if (await exists(backupPath)) {
-    throw new HttpError(409, `退避先 ${backupPath} がすでにあります`);
+    throw new HttpError(409, 'server.adopt.backupExists', { path: backupPath });
   }
 
   // 1. コピー
@@ -150,9 +150,10 @@ export async function adoptSkill(
     // 2. 照合
     const [a, b] = await Promise.all([treeStats(sourcePath), treeStats(canonicalPath)]);
     if (JSON.stringify(a) !== JSON.stringify(b)) {
-      throw new Error(
-        `コピーの中身が一致しません（元: ${JSON.stringify(a)}、正本: ${JSON.stringify(b)}）`,
-      );
+      throw new HttpError(500, 'server.adopt.copyMismatch', {
+        source: JSON.stringify(a),
+        canonical: JSON.stringify(b),
+      });
     }
   } catch (e) {
     await fs.rm(canonicalPath, { recursive: true, force: true });

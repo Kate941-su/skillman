@@ -1,8 +1,29 @@
+import { Globe, Plus, RefreshCw, Search, Upload } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { tildify } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
+import { LOCALES, type Locale } from '../../shared/i18n';
 import type { ContextInfo, Scope } from '../../shared/types';
-import { Button, tildify } from './ui';
+
+export type Kind = 'skills' | 'rules';
+
+/** 言語の名前は、その言語で書く（どちらの表示でも読めるように） */
+const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ja: '日本語' };
 
 export function Header({
   ctx,
+  kind,
   scope,
   onScope,
   query,
@@ -12,8 +33,12 @@ export function Header({
   onCheck,
   onUpdateAll,
   onAdd,
+  staleCount,
+  syncing,
+  onSync,
 }: {
   ctx: ContextInfo;
+  kind: Kind;
   scope: Scope;
   onScope: (s: Scope) => void;
   query: string;
@@ -23,68 +48,111 @@ export function Header({
   onCheck: () => void;
   onUpdateAll: () => void;
   onAdd: () => void;
+  /** 書き出しが古くなっているルールの数 */
+  staleCount: number;
+  syncing: boolean;
+  onSync: () => void;
 }) {
-  const scopes: { id: Scope; label: string }[] = [
-    { id: 'global', label: 'Global' },
-    { id: 'project', label: 'Project' },
-  ];
+  const { t, locale, setLocale } = useI18n();
+  const canonical = kind === 'skills' ? ctx.canonical : ctx.rules.canonical;
   return (
-    <header className="flex items-center gap-4 border-b border-zinc-200 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="text-base font-semibold tracking-tight">skills-ui</div>
-      <div
-        className="flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700"
-        role="tablist"
-      >
-        {scopes.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="tab"
-            aria-selected={scope === s.id}
-            onClick={() => onScope(s.id)}
-            title={ctx.canonical[s.id]}
-            className={`rounded px-3 py-1 text-sm ${
-              scope === s.id
-                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
+    <header className="flex items-center gap-3 border-b bg-card px-5 py-2.5">
+      <div className="flex items-center gap-2">
+        {/* 装飾なので alt は空（名前は隣の文字で読める） */}
+        <img src="/logo.png" alt="" className="size-6" />
+        <span className="text-base font-semibold tracking-tight">skillman</span>
       </div>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={scope}
+        onValueChange={(v) => {
+          if (v === 'global' || v === 'project') onScope(v);
+        }}
+      >
+        <ToggleGroupItem value="global" title={canonical.global}>
+          Global
+        </ToggleGroupItem>
+        <ToggleGroupItem value="project" title={canonical.project}>
+          Project
+        </ToggleGroupItem>
+      </ToggleGroup>
       <div
-        className="hidden truncate font-mono text-xs text-zinc-500 lg:block"
-        title={ctx.canonical[scope]}
+        className="hidden truncate font-mono text-xs text-muted-foreground lg:block"
+        title={canonical[scope]}
       >
-        {tildify(ctx.canonical[scope], ctx.home)}
+        {tildify(canonical[scope], ctx.home)}
       </div>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => onQuery(e.target.value)}
-        placeholder="スキルを検索（名前・説明・本文）"
-        className="ml-auto w-72 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950"
-      />
-      <Button
-        onClick={onCheck}
-        disabled={busy}
-        title="skills check を実行して、更新があるスキルに印を付けます"
-      >
-        更新を確認
-      </Button>
-      {updateCount > 0 && (
-        <Button
-          onClick={onUpdateAll}
-          disabled={busy}
-          title={`skills update（${scope}）を実行します`}
-        >
-          すべて更新（{updateCount}）
-        </Button>
+      <div className="relative ml-auto w-72">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder={t(kind === 'skills' ? 'web.search.skills' : 'web.search.rules')}
+          className="pl-8"
+        />
+      </div>
+      {kind === 'skills' ? (
+        <>
+          <Button variant="outline" onClick={onCheck} disabled={busy} title={t('web.check.title')}>
+            <RefreshCw />
+            {t('web.check.button')}
+          </Button>
+          {updateCount > 0 && (
+            <Button
+              variant="outline"
+              onClick={onUpdateAll}
+              disabled={busy}
+              title={t('web.updateAll.title', { scope })}
+            >
+              <Upload />
+              {t('web.updateAll.button', { count: updateCount })}
+            </Button>
+          )}
+          <Button onClick={onAdd} disabled={busy}>
+            <Plus />
+            {t('web.add.button')}
+          </Button>
+        </>
+      ) : (
+        staleCount > 0 && (
+          <Button variant="outline" onClick={onSync} disabled={syncing} title={t('web.sync.title')}>
+            <RefreshCw />
+            {syncing ? t('web.exporting') : t('web.sync.button', { count: staleCount })}
+          </Button>
+        )
       )}
-      <Button variant="primary" onClick={onAdd} disabled={busy}>
-        ＋ 追加
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('web.language')}
+            title={t('web.language')}
+          >
+            <Globe />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuLabel>{t('web.language')}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuRadioGroup
+            value={locale}
+            onValueChange={(v) => {
+              const next = LOCALES.find((l) => l === v);
+              if (next) setLocale(next);
+            }}
+          >
+            {LOCALES.map((l) => (
+              <DropdownMenuRadioItem key={l} value={l} lang={l}>
+                {LOCALE_NAMES[l]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
   );
 }

@@ -1,8 +1,23 @@
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { tildify } from '@/lib/format';
+import { useI18n } from '@/lib/i18n';
 import type { AgentConfig, AgentId, ContextInfo, Scope } from '../../shared/types';
 import { useCliJob } from '../hooks/useCliJob';
+import { PathText } from './common';
 import { TerminalLog } from './TerminalLog';
-import { Button, Modal, tildify } from './ui';
 
 export function AddSkillModal({
   ctx,
@@ -15,19 +30,25 @@ export function AddSkillModal({
   onClose: () => void;
   onDone: (scope: Scope) => void;
 }) {
+  const { t } = useI18n();
   const [repo, setRepo] = useState('');
   const [scope, setScope] = useState<Scope>(initialScope);
   const [agents, setAgents] = useState<Set<AgentId>>(new Set(['claude']));
   const [skillNames, setSkillNames] = useState('');
   const { job, run, running } = useCliJob();
 
-  const toggle = (id: AgentId) =>
+  const toggle = (id: AgentId, on: boolean) =>
     setAgents((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (on) next.add(id);
+      else next.delete(id);
       return next;
     });
+
+  const dirOf = (a: AgentConfig) => (scope === 'global' ? a.globalDir : a.projectDir);
+  const linkable = ctx.agents.filter((a) => !a.canonicalIn.includes(scope));
+  const direct = ctx.agents.filter((a) => a.canonicalIn.includes(scope));
+  const canSubmit = repo.trim() !== '' && !running;
 
   const submit = async () => {
     const names = skillNames
@@ -44,101 +65,109 @@ export function AddSkillModal({
     if (outcome.ok) onDone(scope);
   };
 
-  const dirOf = (a: AgentConfig) => (scope === 'global' ? a.globalDir : a.projectDir);
-  const linkable = ctx.agents.filter((a) => !a.canonicalIn.includes(scope));
-  const direct = ctx.agents.filter((a) => a.canonicalIn.includes(scope));
-  const canSubmit = repo.trim() !== '' && !running;
-
   return (
-    <Modal
-      title="スキルを追加"
-      onClose={() => !running && onClose()}
-      wide
-      footer={
-        <>
-          <Button onClick={onClose} disabled={running}>
-            {job && !job.running ? '閉じる' : 'キャンセル'}
-          </Button>
-          <Button variant="primary" onClick={submit} disabled={!canSubmit}>
-            {running ? '追加中…' : '追加する'}
-          </Button>
-        </>
-      }
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        // 実行中は閉じない
+        if (!open && !running) onClose();
+      }}
     >
-      <div className="space-y-4">
-        <label className="block">
-          <div className="mb-1 font-medium">リポジトリ</div>
-          <input
-            autoFocus
-            value={repo}
-            onChange={(e) => setRepo(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && canSubmit) void submit();
-            }}
-            placeholder="owner/repo または https://github.com/owner/repo"
-            className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950"
-          />
-        </label>
+      <DialogContent className="sm:max-w-2xl" showCloseButton={!running}>
+        <DialogHeader>
+          <DialogTitle>{t('web.addSkill.title')}</DialogTitle>
+          <DialogDescription>{t('web.addSkill.description')}</DialogDescription>
+        </DialogHeader>
 
-        <div>
-          <div className="mb-1 font-medium">入れる場所</div>
-          <div className="flex gap-4">
-            {(['global', 'project'] as const).map((s) => (
-              <label key={s} className="flex items-center gap-1.5">
-                <input type="radio" checked={scope === s} onChange={() => setScope(s)} />
-                {s === 'global' ? 'Global' : 'Project'}
-                <span className="font-mono text-xs text-zinc-500">
-                  {tildify(ctx.canonical[s], ctx.home)}
-                </span>
-              </label>
-            ))}
+        <form
+          className="grid gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSubmit) void submit();
+          }}
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="add-repo">{t('web.addSkill.repo')}</Label>
+            <Input
+              id="add-repo"
+              autoFocus
+              value={repo}
+              onChange={(e) => setRepo(e.target.value)}
+              placeholder={t('web.addSkill.repoPlaceholder')}
+              className="font-mono"
+            />
           </div>
-        </div>
 
-        <div>
-          <div className="mb-1 font-medium">リンクするエージェント</div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2">
+            <Label>{t('web.addSkill.scope')}</Label>
+            <RadioGroup
+              value={scope}
+              onValueChange={(v) => setScope(v as Scope)}
+              className="flex flex-wrap gap-x-6 gap-y-2"
+            >
+              {(['global', 'project'] as const).map((s) => (
+                <div key={s} className="flex items-center gap-2">
+                  <RadioGroupItem value={s} id={`add-scope-${s}`} />
+                  <Label htmlFor={`add-scope-${s}`} className="font-normal">
+                    {s === 'global' ? 'Global' : 'Project'}
+                    <PathText>{tildify(ctx.canonical[s], ctx.home)}</PathText>
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
+          <div className="grid gap-2">
+            <Label>{t('web.addSkill.agents')}</Label>
             {linkable.map((a) => (
-              <label key={a.id} className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-1"
+              <div key={a.id} className="flex items-center gap-2">
+                <Checkbox
+                  id={`add-agent-${a.id}`}
                   checked={agents.has(a.id)}
-                  onChange={() => toggle(a.id)}
+                  onCheckedChange={(v) => toggle(a.id, v === true)}
                 />
-                <span>
+                <Label htmlFor={`add-agent-${a.id}`} className="font-normal">
                   {a.name}
-                  <br />
-                  <span className="font-mono text-xs text-zinc-500">
-                    {tildify(dirOf(a), ctx.home)}
-                  </span>
-                </span>
-              </label>
+                  <PathText>{tildify(dirOf(a), ctx.home)}</PathText>
+                </Label>
+              </div>
             ))}
+            <p className="text-xs text-muted-foreground">
+              {t('web.addSkill.canonicalNote', {
+                dir: tildify(ctx.canonical[scope], ctx.home),
+                agents: direct.map((a) => a.name).join(t('web.listSeparator')),
+              })}
+            </p>
           </div>
-          <p className="mt-1 text-xs text-zinc-500">
-            スキルの本体は正本（{tildify(ctx.canonical[scope], ctx.home)}）に置かれます。
-            {direct.map((a) => a.name).join('・')} は正本を直接読むので、リンクしなくても使えます。
-          </p>
-        </div>
 
-        <label className="block">
-          <div className="mb-1 font-medium">
-            スキル名{' '}
-            <span className="font-normal text-zinc-500">
-              （空ならリポジトリ内のすべて。カンマ区切り、* も使える）
-            </span>
+          <div className="grid gap-2">
+            <Label htmlFor="add-skills">
+              {t('web.addSkill.names')}
+              <span className="font-normal text-muted-foreground">
+                {t('web.addSkill.namesHint')}
+              </span>
+            </Label>
+            <Input
+              id="add-skills"
+              value={skillNames}
+              onChange={(e) => setSkillNames(e.target.value)}
+              placeholder={t('web.addSkill.namesPlaceholder')}
+              className="font-mono"
+            />
           </div>
-          <input
-            value={skillNames}
-            onChange={(e) => setSkillNames(e.target.value)}
-            placeholder="例: frontend-design, core-*"
-            className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 font-mono outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950"
-          />
-        </label>
 
-        {job && <TerminalLog job={job} compact />}
-      </div>
-    </Modal>
+          {job && <TerminalLog job={job} compact />}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={running}>
+              {job && !job.running ? t('web.close') : t('web.cancel')}
+            </Button>
+            <Button type="submit" disabled={!canSubmit}>
+              {running ? t('web.addSkill.adding') : t('web.addSkill.submit')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -16,10 +16,14 @@ async function realpathOrNull(p: string): Promise<string | null> {
   }
 }
 
-/** エージェント側のエントリ（entryPath）が、正本のスキル（canonicalSkillPath）とどういう関係か */
+/** 実体として扱うもの。スキルはフォルダ、ルールはファイル */
+export type EntryKind = 'dir' | 'file';
+
+/** エージェント側のエントリ（entryPath）が、正本（canonicalSkillPath）とどういう関係か */
 export async function inspectEntry(
   entryPath: string,
   canonicalSkillPath: string,
+  kind: EntryKind = 'dir',
 ): Promise<EntryInfo> {
   let st;
   try {
@@ -36,7 +40,7 @@ export async function inspectEntry(
     if (canonicalReal !== null && real === canonicalReal) return { state: 'linked', targetPath };
     return { state: 'foreign', targetPath };
   }
-  if (st.isDirectory()) return { state: 'real' };
+  if (kind === 'dir' ? st.isDirectory() : st.isFile()) return { state: 'real' };
   return { state: 'foreign' };
 }
 
@@ -48,21 +52,29 @@ export async function setLink(
   entryPath: string,
   canonicalSkillPath: string,
   enabled: boolean,
-  type: 'dir' | 'junction',
+  type: 'dir' | 'junction' | 'file',
 ): Promise<void> {
-  const info = await inspectEntry(entryPath, canonicalSkillPath);
+  const kind: EntryKind = type === 'file' ? 'file' : 'dir';
+  const info = await inspectEntry(entryPath, canonicalSkillPath, kind);
   if (enabled) {
     const canonicalOk = await fs
       .stat(canonicalSkillPath)
-      .then((st) => st.isDirectory())
+      .then((st) => (kind === 'dir' ? st.isDirectory() : st.isFile()))
       .catch(() => false);
-    if (!canonicalOk) throw new HttpError(409, '正本にスキルが無いのでリンクを張れません');
+    if (!canonicalOk) {
+      throw new HttpError(
+        409,
+        kind === 'dir' ? 'server.link.noCanonicalSkill' : 'server.link.noCanonicalRule',
+      );
+    }
     if (info.state === 'linked') return;
     if (info.state === 'real') {
-      throw new HttpError(409, `${entryPath} に実体フォルダがあるのでリンクを張れません`);
+      throw new HttpError(409, kind === 'dir' ? 'server.link.realFolder' : 'server.link.realFile', {
+        path: entryPath,
+      });
     }
     if (info.state === 'foreign') {
-      throw new HttpError(409, `${entryPath} は別の場所を指しているのでリンクを張れません`);
+      throw new HttpError(409, 'server.link.foreign', { path: entryPath });
     }
     if (info.state === 'broken') await fs.unlink(entryPath);
     await fs.mkdir(path.dirname(entryPath), { recursive: true });
@@ -72,7 +84,7 @@ export async function setLink(
   if (info.state === 'none') return;
   const st = await fs.lstat(entryPath);
   if (!st.isSymbolicLink()) {
-    throw new HttpError(409, `${entryPath} はシンボリックリンクではないので外せません`);
+    throw new HttpError(409, 'server.link.notSymlink', { path: entryPath });
   }
   await fs.unlink(entryPath);
 }

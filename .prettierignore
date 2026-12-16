@@ -1,0 +1,5 @@
+dist
+node_modules
+package-lock.json
+# shadcn/ui が生成したファイルは生成時の書き方のまま（再生成したときの差分を小さくする）
+src/web/components/ui

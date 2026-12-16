@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { DEFAULT_LOCALE, translate, type Locale } from '../../shared/i18n';
 import type { LockStatus, Scope } from '../../shared/types';
 
 export interface LockInfo {
@@ -16,7 +17,10 @@ export function lockKey(scope: Scope, id: string): string {
 }
 
 /** skills パッケージの listSkills() で、lock に載っているかと取得元を集める */
-export const loadLockIndex: LockLoader = async (cwd) => {
+export async function loadLockIndex(
+  cwd: string,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<LockIndex> {
   const index: LockIndex = new Map();
   try {
     const { listSkills } = await import('skills');
@@ -25,10 +29,13 @@ export const loadLockIndex: LockLoader = async (cwd) => {
       index.set(lockKey(s.scope, path.basename(s.path)), { status: s.status, source: s.source });
     }
   } catch (e) {
-    console.warn('[skills-ui] lock の読み込みに失敗しました:', e instanceof Error ? e.message : e);
+    console.warn(
+      `[skillman] ${translate(locale, 'server.lockReadFailed')}`,
+      e instanceof Error ? e.message : e,
+    );
   }
   return index;
-};
+}
 
 export function isManagedByCli(info: LockInfo | undefined): boolean {
   return info !== undefined && info.status !== 'untracked';

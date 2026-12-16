@@ -6,17 +6,22 @@ import type { ContextInfo } from '../shared/types';
 import { agentConfigs, backupDir, canonicalDir } from './config/agents';
 import type { AppDeps } from './deps';
 import { HttpError } from './errors';
+import { requestLocale } from './i18n';
+import { ruleTargetConfigs, rulesCanonicalDir } from './config/rules';
 import { linksRoutes } from './routes/links';
+import { rulesRoutes } from './routes/rules';
 import { skillsRoutes } from './routes/skills';
 import { security } from './security';
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
-  app.use('*', security(deps.token));
+  app.use('*', security(deps.token, deps.env.locale));
 
   app.onError((err, c) => {
-    if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
-    console.error('[skills-ui]', err);
+    if (err instanceof HttpError) {
+      return c.json({ error: err.localized(requestLocale(c, deps.env.locale)) }, err.status);
+    }
+    console.error('[skillman]', err);
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
   });
 
@@ -29,12 +34,20 @@ export function createApp(deps: AppDeps): Hono {
       agents: agentConfigs(env),
       skillsCliVersion: deps.skillsCliVersion,
       backupDir: backupDir(env),
+      rules: {
+        canonical: {
+          global: rulesCanonicalDir(env, 'global'),
+          project: rulesCanonicalDir(env, 'project'),
+        },
+        targets: ruleTargetConfigs(env),
+      },
     };
     return c.json(info);
   });
 
   app.route('/api/skills', linksRoutes(deps));
   app.route('/api/skills', skillsRoutes(deps));
+  app.route('/api/rules', rulesRoutes(deps));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
 
   if (deps.webRoot) {

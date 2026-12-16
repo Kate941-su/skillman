@@ -13,7 +13,10 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": ["node", "vite/client"]
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@/*": ["./src/web/*"]
+    }
   },
-  "include": ["bin", "src", "test", "vite.config.ts", "tsup.config.ts", "vitest.config.ts"]
+  "include": ["bin", "scripts", "src", "test", "vite.config.ts", "tsup.config.ts", "vitest.config.ts"]
 }
