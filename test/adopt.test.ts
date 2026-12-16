@@ -25,6 +25,7 @@ describe('adoptSkill', () => {
     const r = await adoptSkill(sb.env, 'global', 'mine', 'claude', now);
     expect(r.canonicalPath).toBe(path.join(sb.env.home, '.agents/skills/mine'));
     expect((await fs.lstat(src)).isSymbolicLink()).toBe(true);
+    expect(await fs.readlink(src)).toBe(path.join('..', '..', '.agents', 'skills', 'mine'));
     expect(await fs.readFile(path.join(src, 'scripts/run.sh'), 'utf8')).toBe('echo hi');
     // フォルダ内のリンクはリンクのまま
     expect(await fs.readlink(path.join(r.canonicalPath, 'inner-link'))).toBe('scripts/run.sh');

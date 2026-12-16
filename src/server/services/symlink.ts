@@ -16,6 +16,30 @@ async function realpathOrNull(p: string): Promise<string | null> {
   }
 }
 
+/**
+ * target を指すシンボリックリンクを linkPath に張る。リンク先は相対パスで書く
+ * （Project のスキルやルールをリポジトリにコミットしても、別のマシンや場所で切れないように）。
+ * 相対パスは、リンクを置くフォルダと target のフォルダの実際の場所（realpath）から計算する
+ * （~/.claude などがリンクでも正しく指すように）。target 自体がリンクならそのリンクを指す。
+ * Windows の junction は絶対パスしか使えないので、そのまま絶対パスで張る
+ */
+export async function createLink(
+  target: string,
+  linkPath: string,
+  type: 'dir' | 'junction' | 'file',
+): Promise<void> {
+  if (type === 'junction') {
+    await fs.symlink(target, linkPath, type);
+    return;
+  }
+  const [linkDir, targetDir] = await Promise.all([
+    fs.realpath(path.dirname(linkPath)),
+    fs.realpath(path.dirname(target)),
+  ]);
+  const relative = path.relative(linkDir, path.join(targetDir, path.basename(target)));
+  await fs.symlink(relative, linkPath, type);
+}
+
 /** 実体として扱うもの。スキルはフォルダ、ルールはファイル */
 export type EntryKind = 'dir' | 'file';
 
@@ -78,7 +102,7 @@ export async function setLink(
     }
     if (info.state === 'broken') await fs.unlink(entryPath);
     await fs.mkdir(path.dirname(entryPath), { recursive: true });
-    await fs.symlink(canonicalSkillPath, entryPath, type);
+    await createLink(canonicalSkillPath, entryPath, type);
     return;
   }
   if (info.state === 'none') return;

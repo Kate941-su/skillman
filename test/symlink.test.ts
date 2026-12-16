@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { inspectEntry, setLink } from '../src/server/services/symlink';
+import { createLink, inspectEntry, setLink } from '../src/server/services/symlink';
 import { makeSandbox, writeSkill, type Sandbox } from './helpers';
 
 let sb: Sandbox;
@@ -68,5 +68,40 @@ describe('setLink', () => {
   it('正本が無ければリンクを張らない', async () => {
     await fs.rm(canonical, { recursive: true });
     await expect(setLink(entry, canonical, true, 'dir')).rejects.toThrow(/canonical/);
+  });
+});
+
+describe('相対パスのリンク', () => {
+  it('リンク先は相対パスで書き、フォルダごと動かしても切れない', async () => {
+    await setLink(entry, canonical, true, 'dir');
+    expect(await fs.readlink(entry)).toBe(path.join('..', '..', '.agents', 'skills', 'foo'));
+    const moved = path.join(sb.root, 'moved-home');
+    await fs.rename(sb.env.home, moved);
+    const movedEntry = path.join(moved, '.cursor/skills/foo');
+    expect((await inspectEntry(movedEntry, path.join(moved, '.agents/skills/foo'))).state).toBe(
+      'linked',
+    );
+    expect(await fs.readFile(path.join(movedEntry, 'SKILL.md'), 'utf8')).toContain('foo');
+  });
+
+  it('リンクを置くフォルダの親がリンク（dotfiles など）でも正しく指す', async () => {
+    const dotfiles = path.join(sb.root, 'dotfiles/cursor');
+    await fs.mkdir(dotfiles, { recursive: true });
+    await fs.symlink(dotfiles, path.join(sb.env.home, '.cursor'));
+    await setLink(entry, canonical, true, 'dir');
+    expect(path.isAbsolute(await fs.readlink(entry))).toBe(false);
+    expect((await inspectEntry(entry, canonical)).state).toBe('linked');
+    expect(await fs.readFile(path.join(entry, 'SKILL.md'), 'utf8')).toContain('foo');
+  });
+
+  it('target 自体がリンクなら、その先ではなくリンクを指す', async () => {
+    const real = path.join(sb.root, 'elsewhere/foo');
+    await writeSkill(real, 'foo');
+    await fs.rm(canonical, { recursive: true });
+    await fs.symlink(real, canonical);
+    const link = path.join(sb.env.home, '.claude/skills/foo');
+    await fs.mkdir(path.dirname(link), { recursive: true });
+    await createLink(canonical, link, 'dir');
+    expect(await fs.readlink(link)).toBe(path.join('..', '..', '.agents', 'skills', 'foo'));
   });
 });

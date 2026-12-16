@@ -236,6 +236,9 @@ describe('正本へ移す', () => {
     const plan = await adoptRule(sb.env, 'global', 'mine', 'claude', now);
     expect(plan.canonicalPath).toBe(home('.agents/rules/mine.md'));
     expect((await fs.lstat(home('.claude/rules/mine.md'))).isSymbolicLink()).toBe(true);
+    expect(await fs.readlink(home('.claude/rules/mine.md'))).toBe(
+      path.join('..', '..', '.agents', 'rules', 'mine.md'),
+    );
     expect(await fs.readFile(plan.backupPath, 'utf8')).toContain('# mine');
     const r = await find('global', 'mine');
     expect(r).toMatchObject({ status: 'managed', paths: ['*.ts'] });

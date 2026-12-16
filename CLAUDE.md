@@ -1,6 +1,6 @@
 # skillman
 
-ローカルの AI エージェント用スキル（`SKILL.md`）とルールを、ブラウザで一覧・閲覧・管理するローカル Web アプリ。Vercel Labs の `skills` CLI（依存パッケージとして同梱）をラップする。利用者は自分だけ（npm には公開していない）。
+ローカルの AI エージェント用スキル（`SKILL.md`）とルールを、ブラウザで一覧・閲覧・管理するローカル Web アプリ。Vercel Labs の `skills` CLI（依存パッケージとして同梱）をラップする。npm に `@kaitokitaya/skillman`（MIT）として公開する（`skillman` は別のパッケージが使っているため scope 付き。コマンド名は `skillman`）。
 
 ## コマンド
 
@@ -9,6 +9,7 @@
 - `npm run build` — `dist/web`（Vite）と `dist/cli.js`（tsup）を作る
 - `npm start` / `skillman` — ビルド済みを起動してブラウザを開く。`--port` `--cwd <Project の基準>` `--lang <en|ja>` `--no-open`
 - `npm link` — `skillman` コマンドとして使えるようにする（一度だけ）
+- リリース: `main` で `npm version <patch|minor|major>` → `npm publish`（`prepublishOnly` が lint・typecheck・test・build を流す。npm のアカウントは `kaitokitaya`、初回は `npm login`）→ `git push --follow-tags`。パッケージに入るのは `dist`・README・LICENSE だけ（`files`）。入る中身は `npm pack --dry-run` で確かめる
 - `npm run lint` / `npm run typecheck` / `npm test`（`npm run test:contract` は本物の skills CLI を動かす契約テストだけ）
 - `npm run skills:upgrade` — skills CLI を最新版に上げて確かめる。落ちたら元に戻す（`-- --keep` で残す、`-- --to <版>`）。手順は `.claude/skills/upgrade-skills-cli`
 
@@ -33,6 +34,7 @@
 - **リンクが要るのは Claude Code だけ。** skills CLI 1.11.0 では Cursor・Gemini CLI・Codex は Global でも Project でも正本を直接読む（`config/agents.ts` の `readsCanonical`）。この 3 つにリンクを張ると同じスキルが 2 回見えるので、張らない（残っているリンクを外すことだけできる）。CLI を上げたらここが変わっていないか確かめる
 - 一覧は正本と各エージェントのフォルダを合わせて作る。`SKILL.md` のあるフォルダだけがスキル。`.` で始まるものと `synced`（Claude の同期フォルダ）は除く
 - エージェント側の実体フォルダ（未管理）は「正本へ移す」で移せる: コピー → 照合 → 元を `~/.agents/.skillman-backup/<日時>/` へ退避 → 元の場所にリンク。失敗したら戻す。元のフォルダは消さない
+- リンクは `createLink`（`services/symlink.ts`）で張り、リンク先は相対パスで書く（Project をコミットしても切れないように。リンクを置くフォルダと正本のフォルダの realpath から計算する。Windows の junction だけ絶対パス）。前に絶対パスで張ったリンクも `linked` と見なす
 - リンクを外すときは、シンボリックリンクであることを確かめてから `unlink` する。実体フォルダは消さない
 - 削除（`skills remove`）は lock に載っているスキルだけ。手で置いたスキルはこのアプリから消さない
 - **skills CLI の版は `package.json` で番号どおりに固定する**（`^` を付けない）。skillman は CLI の出力やエージェントの定義に頼っているので、上げるのは `npm run skills:upgrade` で契約テスト（`test/skills-contract.test.ts`）を通してから。新しい頼りどころを足したら契約テストにも足す。起動時に npm のレジストリへ 1 日 1 回だけ最新版を問い合わせ（`services/skillsCliUpdate.ts`、記録は `~/.agents/.skillman-update-check.json`、`SKILLMAN_NO_UPDATE_CHECK=1` で止める）、新しい版があればターミナルに知らせる
@@ -51,7 +53,6 @@
 
 ## まだ決まっていないこと
 
-- npm に公開するか（公開するならパッケージ名の空き、README、LICENSE、CI）
-- GitHub にリポジトリを作り、CI を入れるか
+- CI を入れるか（リポジトリは GitHub の Kate941-su/skillman。CI は無く、リリースは手元で `prepublishOnly` が確かめる）
 - 対応エージェントを増やすか（CLI は 79 に対応）。Phase 3（SKILL.md の編集、lock の差分、カスタムパス）
 - ルールの新規作成・編集・削除を画面でできるようにするか。サブフォルダの中のルール（`.claude/rules/frontend/*.md`）を扱うか。`CODEX_HOME` を見るか（今は `~/.codex` 固定）

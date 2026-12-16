@@ -12,6 +12,7 @@ import {
 } from '../config/agents';
 import { HttpError, isErrnoCode } from '../errors';
 import { hasSkillMd } from './reader';
+import { createLink } from './symlink';
 
 export interface AdoptResult {
   canonicalPath: string;
@@ -171,7 +172,7 @@ export async function adoptSkill(
   // 4. リンク
   if (!linkBack) return { canonicalPath, backupPath };
   try {
-    await fs.symlink(canonicalPath, sourcePath, symlinkType(env));
+    await createLink(canonicalPath, sourcePath, symlinkType(env));
   } catch (e) {
     await move(backupPath, sourcePath);
     await fs.rm(canonicalPath, { recursive: true, force: true });
