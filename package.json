@@ -28,7 +28,7 @@
   },
   "files": [
     "dist",
-    "README.en.md"
+    "README.ja.md"
   ],
   "engines": {
     "node": ">=22.20.0"
