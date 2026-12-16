@@ -5,6 +5,14 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export const en: Messages = {
   // ---- Server errors ----
   'server.jsonBodyRequired': 'A JSON body is required',
+  'server.project.notSelected': 'Select a project folder first to see Project skills and rules',
+  'server.project.pathRequired': 'Specify a folder path',
+  'server.project.notAbsolute': (p) => `Specify the folder as an absolute path: ${p.path}`,
+  'server.project.missing': (p) => `The folder does not exist: ${p.path}`,
+  'server.project.notDirectory': (p) => `Not a folder: ${p.path}`,
+  'server.project.isHome':
+    'Your home folder is the same place as Global, so it cannot be a project. Use the Global tab instead',
+  'server.project.unreadable': (p) => `Cannot read the folder: ${p.path}`,
   'server.hostNotAllowed': 'Host is not allowed',
   'server.originNotAllowed': 'Origin is not allowed',
   'server.badToken': 'Invalid token. Reopen the app from the URL printed at startup',
@@ -72,18 +80,20 @@ export const en: Messages = {
 Usage: skillman [options]
 
   --port <number>  Port to listen on (default: 3456; the next free port if taken)
-  --cwd <path>     Base directory for the Project scope (default: current directory)
+  --cwd <path>     Project folder to open first (default: the current folder;
+                   none when started in your home folder: pick one in the app)
   --lang <lang>    Display language (en / ja; default: from LANG and similar variables)
   --no-open        Do not open the browser automatically
   --dev            Development mode (use from the Vite dev server at http://localhost:5173)
   -h, --help       Show this help
 `,
-  'cli.cwdMissing': (p) => `The --cwd directory does not exist: ${p.path}`,
+  'cli.cwdInvalid': (p) => `Cannot use --cwd: ${p.message}`,
   'cli.badPort': (p) => `Invalid --port: ${p.value}`,
   'cli.badLang': (p) => `--lang must be en or ja: ${p.value}`,
   'cli.noWebFiles': 'The UI files (dist/web) are missing. Run npm run build first',
   'cli.listenFailed': (p) => `Could not start on port ${p.port}:`,
   'cli.started': (p) => `skillman is running (Project: ${p.cwd})`,
+  'cli.startedNoProject': 'skillman is running (pick a project with "Select project" in the app)',
   'cli.quitHint': 'Press Ctrl+C to quit',
   'cli.openFailed': 'Could not open the browser. Open the URL above yourself',
   'cli.skillsUpdate': (p) =>
@@ -161,6 +171,29 @@ Usage: skillman [options]
   'web.updateAll.title': (p) => `Run skills update (${p.scope})`,
   'web.updateAll.button': (p) => `Update all (${p.count})`,
   'web.add.button': 'Add',
+
+  // ---- UI: selecting a project ----
+  'web.project.select': 'Select project',
+  'web.project.change': (p) => `Switch project (current: ${p.path})`,
+  'web.project.needed': 'Select a project folder to see its skills and rules.',
+  'web.project.dialogTitle': 'Select a project',
+  'web.project.dialogDescription':
+    "Pick the folder to show in the Project tab. skillman shows that folder's .agents/skills, .claude/skills, .claude/rules, and so on.",
+  'web.project.current': (p) => `Current project: ${p.path}`,
+  'web.project.pathLabel': 'Folder path',
+  'web.project.pathPlaceholder': '/Users/you/my-app',
+  'web.project.open': 'Open',
+  'web.project.recent': 'Recent',
+  'web.project.browse': 'Browse',
+  'web.project.noRecent': 'Nothing yet. Use Browse, or enter a path above.',
+  'web.project.removeRecent': (p) => `Remove ${p.path} from recent projects`,
+  'web.project.up': 'Parent folder',
+  'web.project.home': 'Home folder',
+  'web.project.looksLikeProject': 'Has .git, .agents, .claude, or similar',
+  'web.project.noDirs': 'No folders here',
+  'web.project.truncated': (p) => `Showing the first ${p.count} folders`,
+  'web.project.chooseThis': 'Select this folder',
+  'web.project.clear': 'Clear selection',
 
   // ---- UI: skill details ----
   'web.skill.source': (p) => `Source: ${p.source}`,

@@ -8,9 +8,11 @@ import { parseArgs } from 'node:util';
 import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index';
 import { envLocale } from '../src/server/envLocale';
+import { HttpError } from '../src/server/errors';
 import { resolveLocale, translator, type Translate } from '../src/shared/i18n';
 import { runSkills } from '../src/server/services/cliRunner';
 import { loadLockIndex } from '../src/server/services/lock';
+import { resolveProject } from '../src/server/services/projects';
 import {
   CHECK_INTERVAL_MS,
   checkSkillsCliUpdate,
@@ -90,10 +92,23 @@ async function main(): Promise<void> {
     return;
   }
 
-  const cwd = path.resolve(values.cwd ?? process.cwd());
-  if (!fs.existsSync(cwd)) {
-    console.error(t('cli.cwdMissing', { path: cwd }));
-    process.exit(1);
+  const home = os.homedir();
+  // 起動時に選んでおく Project: --cwd か、ホーム以外（Project のフォルダ）で起動したときの今いるフォルダ。
+  // ホームや / で起動したときは選ばない（Global だけ。Project は画面で選ぶ）
+  let launchProject: string | null = null;
+  if (values.cwd !== undefined) {
+    try {
+      launchProject = await resolveProject(home, path.resolve(values.cwd));
+    } catch (e) {
+      const msg = e instanceof HttpError ? e.localized(locale) : String(e);
+      console.error(t('cli.cwdInvalid', { message: msg }));
+      process.exit(1);
+    }
+  } else {
+    const here = process.cwd();
+    if (path.dirname(here) !== here) {
+      launchProject = await resolveProject(home, here).catch(() => null);
+    }
   }
   const startPort = Number(values.port);
   if (!Number.isInteger(startPort) || startPort <= 0 || startPort > 65535) {
@@ -111,7 +126,8 @@ async function main(): Promise<void> {
 
   const cliVersion = await skillsCliVersion();
   const app = createApp({
-    env: { cwd, home: os.homedir(), platform: process.platform, locale },
+    env: { home, platform: process.platform, locale },
+    launchProject,
     token,
     loadLock: (dir) => loadLockIndex(dir, locale),
     runSkills,
@@ -138,7 +154,7 @@ async function main(): Promise<void> {
   }
 
   const url = `${dev ? DEV_WEB_URL : `http://127.0.0.1:${port}`}/?token=${token}`;
-  console.log(t('cli.started', { cwd }));
+  console.log(launchProject ? t('cli.started', { cwd: launchProject }) : t('cli.startedNoProject'));
   console.log(`  ${url}`);
   console.log(`  ${t('cli.quitHint')}`);
   if (values.open && !dev) {

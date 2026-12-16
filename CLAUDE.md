@@ -7,7 +7,7 @@
 - `npm install` — 依存を入れる（Node は `.nvmrc` の 22.20 以上）
 - `npm run dev` — 開発。API サーバー（127.0.0.1:3456、トークンは `dev`）と Vite（127.0.0.1:5173）を同時に起動。`http://127.0.0.1:5173/?token=dev` を開く
 - `npm run build` — `dist/web`（Vite）と `dist/cli.js`（tsup）を作る
-- `npm start` / `skillman` — ビルド済みを起動してブラウザを開く。`--port` `--cwd <Project の基準>` `--lang <en|ja>` `--no-open`
+- `npm start` / `skillman` — ビルド済みを起動してブラウザを開く。`--port` `--cwd <最初に選ぶ Project>` `--lang <en|ja>` `--no-open`
 - `npm link` — `skillman` コマンドとして使えるようにする（一度だけ）
 - リリース: `main` で `npm version <patch|minor|major>` → `npm publish`（`prepublishOnly` が lint・typecheck・test・build を流す。npm のアカウントは `kaitokitaya`、初回は `npm login`）→ `git push --follow-tags`。パッケージに入るのは `dist`・README・LICENSE だけ（`files`）。入る中身は `npm pack --dry-run` で確かめる
 - `npm run lint` / `npm run typecheck` / `npm test`（`npm run test:contract` は本物の skills CLI を動かす契約テストだけ）
@@ -30,7 +30,8 @@
 - **文言は直書きしない（英語・日本語に対応）。** 画面は `useI18n()` の `t('web.…')`、サーバーのエラーは `new HttpError(status, 'server.…', 引数)`（`message` は英語。返すときに `x-skillman-locale` → `Accept-Language` → サーバーの言語で訳す）、CLI は `translator(locale)`。サーバーの言語（`Env.locale`）は `--lang` → `SKILLMAN_LANG` → `LC_ALL`/`LC_MESSAGES`/`LANG` → OS の順。画面の言語は localStorage の選択 → ブラウザの言語
 - ルールの書き出し（`.mdc` の注意書き、`GEMINI.md`/`AGENTS.md` のブロックの見出しと「次のファイルを扱うときに従う」）は `Env.locale` で書く。古いかどうかは全言語の候補と比べる（言語を変えただけで `stale` にしない）
 
-- **正本**は `~/.agents/skills`（Global）と `<cwd>/.agents/skills`（Project）
+- **Project は画面で選ぶ。** サーバーは Project を持たず、画面が `x-skillman-project` ヘッダー（`encodeURIComponent` したパス）でリクエストごとに送る（タブごとに別の Project を開ける）。`index.ts` のミドルウェアが `resolveProject` で確かめて `c.get('env')`（`cwd` = Project。無ければホーム）を作る。ルートでは `deps.env` ではなく `c.get('env')` を使い、スコープは `parseScopeFor`（Project 未選択なら 400）で読む。ホームは Global と同じ場所なので Project にできない。起動時の `--cwd`（無ければホーム以外で起動したときの今いるフォルダ）は `launchProject` として画面に渡すだけ。最近の Project は `~/.agents/.skillman-projects.json`。`skills check` の結果は Project ごとに持つ
+- **正本**は `~/.agents/skills`（Global）と `<cwd>/.agents/skills`（Project。`cwd` は選んだ Project）
 - **リンクが要るのは Claude Code だけ。** skills CLI 1.11.0 では Cursor・Gemini CLI・Codex は Global でも Project でも正本を直接読む（`config/agents.ts` の `readsCanonical`）。この 3 つにリンクを張ると同じスキルが 2 回見えるので、張らない（残っているリンクを外すことだけできる）。CLI を上げたらここが変わっていないか確かめる
 - 一覧は正本と各エージェントのフォルダを合わせて作る。`SKILL.md` のあるフォルダだけがスキル。`.` で始まるものと `synced`（Claude の同期フォルダ）は除く
 - エージェント側の実体フォルダ（未管理）は「正本へ移す」で移せる: コピー → 照合 → 元を `~/.agents/.skillman-backup/<日時>/` へ退避 → 元の場所にリンク。失敗したら戻す。元のフォルダは消さない

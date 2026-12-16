@@ -1,12 +1,13 @@
-import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { CircleAlert, CircleCheck, FolderOpen, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import type { ContextInfo, RuleSyncResult, Scope } from '../shared/types';
-import { api } from './api';
+import type { ContextInfo, ProjectsInfo, RuleSyncResult, Scope } from '../shared/types';
+import { api, setApiProject } from './api';
 import { AddSkillModal } from './components/AddSkillModal';
 import { Header, type Kind } from './components/Header';
+import { ProjectPicker } from './components/ProjectPicker';
 import { RuleDetail } from './components/RuleDetail';
 import { RuleList } from './components/RuleList';
 import { SkillDetail } from './components/SkillDetail';
@@ -20,6 +21,34 @@ import { useCliJob } from './hooks/useCliJob';
 
 const SCOPE_KEY = 'skillman-scope';
 const KIND_KEY = 'skillman-kind';
+/** このタブで選んだ Project（sessionStorage）と、最後に選んだ Project（localStorage） */
+const PROJECT_KEY = 'skillman-project';
+
+/**
+ * 最初に開く Project: このタブで選んでいたもの → 起動時の --cwd など → 最後に選んだもの。
+ * 消えたフォルダなどはサーバーが断るので、そのときは選ばない
+ */
+async function initialProject(): Promise<string | null> {
+  const info = await api<ProjectsInfo>('/api/projects').catch(() => null);
+  const candidates = [
+    sessionStorage.getItem(PROJECT_KEY),
+    info?.launch ?? null,
+    localStorage.getItem(PROJECT_KEY),
+  ];
+  for (const path of candidates) {
+    if (!path) continue;
+    try {
+      const r = await api<{ project: string }>('/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ path }),
+      });
+      return r.project;
+    } catch {
+      // 次の候補
+    }
+  }
+  return null;
+}
 
 interface Notice {
   tone: 'success' | 'error';
@@ -29,6 +58,9 @@ interface Notice {
 export default function App() {
   const { t } = useI18n();
   const [ctx, setCtx] = useState<ContextInfo | null>(null);
+  // undefined は「まだ決めていない」（起動直後）
+  const [project, setProject] = useState<string | null | undefined>(undefined);
+  const [showProjects, setShowProjects] = useState(false);
   const [ctxError, setCtxError] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>(() =>
     localStorage.getItem(SCOPE_KEY) === 'project' ? 'project' : 'global',
@@ -44,15 +76,48 @@ export default function App() {
   const [showAdd, setShowAdd] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const skills = useSkills(scope);
-  const rules = useRules(scope);
+  const skills = useSkills(scope, project ?? null);
+  const rules = useRules(scope, project ?? null);
   const { job, run, clear, running } = useCliJob();
 
   useEffect(() => {
-    api<ContextInfo>('/api/context')
-      .then(setCtx)
-      .catch((e: unknown) => setCtxError(e instanceof Error ? e.message : String(e)));
+    void initialProject().then((p) => {
+      setApiProject(p);
+      setProject(p);
+    });
   }, []);
+
+  // Project ごとにパス（正本・各エージェントのフォルダ）が変わるので読み直す
+  useEffect(() => {
+    if (project === undefined) return;
+    let cancelled = false;
+    api<ContextInfo>('/api/context')
+      .then((c) => {
+        if (!cancelled) setCtx(c);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setCtxError(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [project]);
+
+  const changeProject = (p: string | null) => {
+    // 次のリクエストから新しい Project を送る（state の更新より先に）
+    setApiProject(p);
+    setProject(p);
+    setSelected({ skills: null, rules: null });
+    if (p) {
+      sessionStorage.setItem(PROJECT_KEY, p);
+      localStorage.setItem(PROJECT_KEY, p);
+      setScope('project');
+    } else {
+      sessionStorage.removeItem(PROJECT_KEY);
+      localStorage.removeItem(PROJECT_KEY);
+      setScope('global');
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem(SCOPE_KEY, scope);
@@ -71,7 +136,16 @@ export default function App() {
       </div>
     );
   }
-  if (!ctx) return <Message>{t('web.loading')}</Message>;
+  // Project を切り替えた直後は、前の Project の ctx を使わない
+  if (!ctx || ctx.project !== (project ?? null)) return <Message>{t('web.loading')}</Message>;
+
+  const needProject = scope === 'project' && !ctx.project;
+  const pickProjectButton = (
+    <Button variant="outline" size="sm" onClick={() => setShowProjects(true)}>
+      <FolderOpen />
+      {t('web.project.select')}
+    </Button>
+  );
 
   const list = kind === 'skills' ? skills : rules;
   const all = list.items;
@@ -146,15 +220,16 @@ export default function App() {
           setScope(s);
           setSelected({ skills: null, rules: null });
         }}
+        onPickProject={() => setShowProjects(true)}
         query={query}
         onQuery={setQuery}
-        busy={running}
+        busy={running || needProject}
         updateCount={updateCount}
         onCheck={() => void onCheck()}
         onUpdateAll={() => void onUpdateAll()}
         onAdd={() => setShowAdd(true)}
         staleCount={staleCount}
-        syncing={syncing}
+        syncing={syncing || needProject}
         onSync={() => void onSync()}
       />
       {notice && (
@@ -197,13 +272,18 @@ export default function App() {
             </ToggleGroup>
             <div className="text-xs text-muted-foreground">
               {t('web.list.count', { shown: visible.length, total: query ? all.length : null })}
-              {scope === 'project' && (
-                <span className="ml-2 font-mono">{tildify(ctx.cwd, ctx.home)}</span>
+              {scope === 'project' && ctx.project && (
+                <span className="ml-2 font-mono">{tildify(ctx.project, ctx.home)}</span>
               )}
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {kind === 'skills' ? (
+            {needProject ? (
+              <div className="space-y-3 p-4">
+                <p className="text-sm text-muted-foreground">{t('web.project.needed')}</p>
+                {pickProjectButton}
+              </div>
+            ) : kind === 'skills' ? (
               <SkillList
                 skills={visibleSkills}
                 agents={ctx.agents}
@@ -227,7 +307,9 @@ export default function App() {
           </div>
         </aside>
         <main className="min-w-0 flex-1 overflow-y-auto">
-          {!currentId ? (
+          {needProject ? (
+            <Message>{t('web.project.needed')}</Message>
+          ) : !currentId ? (
             <Message>{t(kind === 'skills' ? 'web.select.skill' : 'web.select.rule')}</Message>
           ) : kind === 'skills' ? (
             <SkillDetail
@@ -260,6 +342,14 @@ export default function App() {
         <div className="border-t p-3">
           <TerminalLog job={job} onClose={clear} />
         </div>
+      )}
+      {showProjects && (
+        <ProjectPicker
+          home={ctx.home}
+          project={ctx.project}
+          onSelect={changeProject}
+          onClose={() => setShowProjects(false)}
+        />
       )}
       {showAdd && (
         <AddSkillModal

@@ -110,8 +110,12 @@ export interface FileContent {
   language: string;
 }
 
+/** 画面が選んだ Project を送るヘッダー（値は encodeURIComponent したパス） */
+export const PROJECT_HEADER = 'x-skillman-project';
+
 export interface ContextInfo {
-  cwd: string;
+  /** 選んでいる Project。選んでいなければ null（Global だけ見られる） */
+  project: string | null;
   home: string;
   canonical: Record<Scope, string>;
   agents: AgentConfig[];
@@ -193,14 +197,7 @@ export interface RuleTargetConfig {
  * - unsupported: このスコープでは書き出せない（Cursor の Global ルールは設定画面にあり、ファイルが無い）
  */
 export type RuleTargetState =
-  | 'linked'
-  | 'exported'
-  | 'stale'
-  | 'real'
-  | 'foreign'
-  | 'broken'
-  | 'none'
-  | 'unsupported';
+  'linked' | 'exported' | 'stale' | 'real' | 'foreign' | 'broken' | 'none' | 'unsupported';
 
 export interface RuleTargetStatus {
   agentId: AgentId;
@@ -275,4 +272,27 @@ export interface RuleSyncResult {
   updated: string[];
   /** 書き直す前の中身を退避した場所（無ければ空） */
   backupPath?: string;
+}
+
+export interface ProjectsInfo {
+  /** 最近選んだ Project（今もあるものだけ。新しい順） */
+  recent: string[];
+  /** 起動時に選んでおく Project（--cwd など）。無ければ null */
+  launch: string | null;
+}
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  /** .git・.agents・.claude・AGENTS.md などがあり、Project らしい */
+  project: boolean;
+}
+
+export interface DirListing {
+  path: string;
+  /** 一番上なら null */
+  parent: string | null;
+  entries: DirEntry[];
+  /** 多すぎて途中までしか出していない */
+  truncated: boolean;
 }

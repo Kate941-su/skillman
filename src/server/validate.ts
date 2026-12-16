@@ -20,6 +20,13 @@ export function parseScope(v: unknown): Scope {
   throw new HttpError(400, 'server.invalidScope');
 }
 
+/** Project を選んでいないのに Project スコープを求められたら 400 */
+export function parseScopeFor(v: unknown, project: string | null): Scope {
+  const scope = parseScope(v);
+  if (scope === 'project' && !project) throw new HttpError(400, 'server.project.notSelected');
+  return scope;
+}
+
 export function parseAgentId(v: unknown): AgentId {
   if (typeof v === 'string' && (AGENT_IDS as readonly string[]).includes(v)) return v as AgentId;
   throw new HttpError(400, 'server.unknownAgent', { value: String(v) });

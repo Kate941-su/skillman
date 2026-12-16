@@ -23,7 +23,20 @@ A local web app for browsing and managing your AI agent skills (`SKILL.md`) and 
 npm install -g @kaitokitaya/skillman
 ```
 
-This installs the `skillman` command. Run the same command to upgrade. If you switch Node versions with nvm, install it again under the new Node version.
+Install it globally with `-g`. This gives you the `skillman` command in any folder; you do not need to install it in each project.
+
+- Upgrade: run `npm install -g @kaitokitaya/skillman` again
+- See the installed version: `npm ls -g @kaitokitaya/skillman`
+- Uninstall: `npm uninstall -g @kaitokitaya/skillman`
+- If you switch Node versions with nvm, install it again under the new Node version
+
+To try it once without installing:
+
+```bash
+npx @kaitokitaya/skillman
+```
+
+Without `-g` (`npm install @kaitokitaya/skillman`), the package only goes into the current folder's `node_modules`, and the `skillman` command is not on your PATH (start it with `npx skillman` instead).
 
 To run from source (for development):
 
@@ -38,16 +51,27 @@ npm link        # makes the skillman command available (once)
 ## Starting
 
 ```bash
-cd <your-project>   # the Project tab shows this folder's .agents/skills and so on
 skillman
 ```
 
-The browser opens automatically. Press `Ctrl+C` in the terminal to quit.
+Run it from any folder. The browser opens automatically. Press `Ctrl+C` in the terminal to quit.
+
+### Global and Project
+
+- **Global** (skills and rules for every project, such as `~/.agents/skills`) is available as soon as the app opens
+- **Project** (a project's `.agents/skills`, `.claude/skills`, `.claude/rules`, and so on): pick the project in the app. Click **Select project** in the header and choose one of these ways:
+  - **Folder path**: enter `/Users/you/my-app` or `~/my-app` and click Open
+  - **Recent**: projects you picked before (up to 10, kept in `~/.agents/.skillman-projects.json`; remove one with ×)
+  - **Browse**: walk through folders and click "Select this folder". Folders that contain `.git`, `.agents`, `.claude`, `AGENTS.md`, and similar are marked
+- The selected project stays selected when you reopen the app. To switch, click the project name in the header and pick another one ("Clear selection" goes back to Global only)
+- Your home folder cannot be a project (it is the same place as Global)
+
+When you start skillman inside a project folder (`cd ~/my-app && skillman`) or pass `--cwd`, that folder is selected when the app opens. When you start it in your home folder, no project is selected.
 
 | Option | Description |
 | --- | --- |
 | `--port <number>` | Port to listen on (default 3456; if it is taken, the next free port is used) |
-| `--cwd <path>` | Base directory for the Project tab (default: the current directory) |
+| `--cwd <path>` | Project to select when the app opens (default: the current folder; none when started in your home folder) |
 | `--lang <en\|ja>` | Language of the terminal output and of the text added to rule exports (default: see "Language" below) |
 | `--no-open` | Do not open the browser (open the printed URL yourself) |
 | `-h`, `--help` | Show help |
@@ -76,7 +100,7 @@ skillman supports English and Japanese.
 
 ### List (left)
 
-- Switch between **Global** and **Project** at the top
+- Switch between **Global** and **Project** at the top (for Project, pick the project first; see "Global and Project" above)
 - The search box filters by name, description, and body (separate words with spaces to show only skills that contain all of them)
 - Under each skill are the agents that can use it
 - Markers:

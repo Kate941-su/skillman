@@ -3,6 +3,15 @@
 export const ja = {
   // ---- サーバーのエラー ----
   'server.jsonBodyRequired': 'JSON の本文が必要です',
+  'server.project.notSelected': 'Project を見るには、先にプロジェクトのフォルダを選んでください',
+  'server.project.pathRequired': 'フォルダのパスを指定してください',
+  'server.project.notAbsolute': (p: { path: string }) =>
+    `フォルダは / から始まる絶対パスで指定してください: ${p.path}`,
+  'server.project.missing': (p: { path: string }) => `フォルダがありません: ${p.path}`,
+  'server.project.notDirectory': (p: { path: string }) => `フォルダではありません: ${p.path}`,
+  'server.project.isHome':
+    'ホームフォルダは Global と同じ場所なので、Project には選べません。Global のタブで見てください',
+  'server.project.unreadable': (p: { path: string }) => `フォルダの中を読めません: ${p.path}`,
   'server.hostNotAllowed': 'Host が許可されていません',
   'server.originNotAllowed': 'Origin が許可されていません',
   'server.badToken': 'トークンが違います。起動時に表示された URL から開き直してください',
@@ -76,18 +85,21 @@ export const ja = {
 使い方: skillman [オプション]
 
   --port <番号>   待ち受けるポート（既定: 3456。使われていれば次の番号）
-  --cwd <パス>    Project スコープの基準ディレクトリ（既定: 今いるディレクトリ）
+  --cwd <パス>    最初に開くプロジェクトのフォルダ（既定: 今いるフォルダ。
+                  ホームで起動したときは選ばず、画面で選ぶ）
   --lang <言語>   表示の言語（en / ja。既定: 環境変数 LANG などから決める）
   --no-open       ブラウザを自動で開かない
   --dev           開発用（Vite の dev サーバー http://localhost:5173 から使う）
   -h, --help      この説明を表示
 `,
-  'cli.cwdMissing': (p: { path: string }) => `--cwd のディレクトリがありません: ${p.path}`,
+  'cli.cwdInvalid': (p: { message: string }) => `--cwd が使えません: ${p.message}`,
   'cli.badPort': (p: { value: string }) => `--port が不正です: ${p.value}`,
   'cli.badLang': (p: { value: string }) => `--lang は en か ja を指定してください: ${p.value}`,
   'cli.noWebFiles': '画面のファイル（dist/web）がありません。先に npm run build を実行してください',
   'cli.listenFailed': (p: { port: number }) => `ポート ${p.port} で起動できませんでした:`,
   'cli.started': (p: { cwd: string }) => `skillman を起動しました（Project: ${p.cwd}）`,
+  'cli.startedNoProject':
+    'skillman を起動しました（Project は画面の「プロジェクトを選ぶ」から選べます）',
   'cli.quitHint': '終了するには Ctrl+C',
   'cli.openFailed': 'ブラウザを開けませんでした。上の URL を開いてください',
   'cli.skillsUpdate': (p: { current: string; latest: string }) =>
@@ -166,6 +178,31 @@ export const ja = {
   'web.updateAll.title': (p: { scope: string }) => `skills update（${p.scope}）を実行します`,
   'web.updateAll.button': (p: { count: number }) => `すべて更新（${p.count}）`,
   'web.add.button': '追加',
+
+  // ---- 画面: プロジェクトを選ぶ ----
+  'web.project.select': 'プロジェクトを選ぶ',
+  'web.project.change': (p: { path: string }) => `プロジェクトを切り替える（今: ${p.path}）`,
+  'web.project.needed':
+    'Project のスキルとルールを見るには、プロジェクトのフォルダを選んでください。',
+  'web.project.dialogTitle': 'プロジェクトを選ぶ',
+  'web.project.dialogDescription':
+    'Project のタブで見るフォルダを選びます。そのフォルダの .agents/skills・.claude/skills・.claude/rules などを表示します。',
+  'web.project.current': (p: { path: string }) => `今のプロジェクト: ${p.path}`,
+  'web.project.pathLabel': 'フォルダのパス',
+  'web.project.pathPlaceholder': '/Users/you/my-app',
+  'web.project.open': '開く',
+  'web.project.recent': '最近',
+  'web.project.browse': 'フォルダから選ぶ',
+  'web.project.noRecent':
+    'まだありません。「フォルダから選ぶ」か、上にパスを入れて選んでください。',
+  'web.project.removeRecent': (p: { path: string }) => `${p.path} を最近の一覧から外す`,
+  'web.project.up': '上のフォルダへ',
+  'web.project.home': 'ホームへ',
+  'web.project.looksLikeProject': '.git・.agents・.claude などがあるフォルダ',
+  'web.project.noDirs': 'この中にフォルダはありません',
+  'web.project.truncated': (p: { count: number }) => `先頭の ${p.count} 件だけ表示しています`,
+  'web.project.chooseThis': 'このフォルダを選ぶ',
+  'web.project.clear': '選択を外す',
 
   // ---- 画面: スキルの詳細 ----
   'web.skill.source': (p: { source: string }) => `取得元: ${p.source}`,

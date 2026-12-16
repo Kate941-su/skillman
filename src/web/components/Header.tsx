@@ -1,4 +1,4 @@
-import { Globe, Plus, RefreshCw, Search, Upload } from 'lucide-react';
+import { FolderGit2, FolderOpen, Globe, Plus, RefreshCw, Search, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ export function Header({
   kind,
   scope,
   onScope,
+  onPickProject,
   query,
   onQuery,
   busy,
@@ -41,6 +42,8 @@ export function Header({
   kind: Kind;
   scope: Scope;
   onScope: (s: Scope) => void;
+  /** プロジェクトを選ぶダイアログを開く */
+  onPickProject: () => void;
   query: string;
   onQuery: (q: string) => void;
   busy: boolean;
@@ -55,6 +58,8 @@ export function Header({
 }) {
   const { t, locale, setLocale } = useI18n();
   const canonical = kind === 'skills' ? ctx.canonical : ctx.rules.canonical;
+  const { project } = ctx;
+  const showDir = scope === 'global' || project !== null;
   return (
     <header className="flex items-center gap-3 border-b bg-card px-5 py-2.5">
       <div className="flex items-center gap-2">
@@ -74,16 +79,30 @@ export function Header({
         <ToggleGroupItem value="global" title={canonical.global}>
           Global
         </ToggleGroupItem>
-        <ToggleGroupItem value="project" title={canonical.project}>
+        <ToggleGroupItem value="project" title={project ? canonical.project : undefined}>
           Project
         </ToggleGroupItem>
       </ToggleGroup>
-      <div
-        className="hidden truncate font-mono text-xs text-muted-foreground lg:block"
-        title={canonical[scope]}
+      <Button
+        variant="outline"
+        size="sm"
+        className="max-w-56"
+        onClick={onPickProject}
+        title={project ? t('web.project.change', { path: tildify(project, ctx.home) }) : undefined}
       >
-        {tildify(canonical[scope], ctx.home)}
-      </div>
+        {project ? <FolderGit2 /> : <FolderOpen />}
+        <span className="truncate">
+          {project ? project.split('/').pop() : t('web.project.select')}
+        </span>
+      </Button>
+      {showDir && (
+        <div
+          className="hidden truncate font-mono text-xs text-muted-foreground lg:block"
+          title={canonical[scope]}
+        >
+          {tildify(canonical[scope], ctx.home)}
+        </div>
+      )}
       <div className="relative ml-auto w-72">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
