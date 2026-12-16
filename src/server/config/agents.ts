@@ -1,0 +1,118 @@
+import path from 'node:path';
+import type { AgentConfig, AgentId, Scope } from '../../shared/types';
+
+/** サーバーが扱う場所の基準 */
+export interface Env {
+  /** Project スコープの基準ディレクトリ */
+  cwd: string;
+  home: string;
+  platform: NodeJS.Platform;
+}
+
+interface AgentDef {
+  id: AgentId;
+  name: string;
+  cliName: string;
+  /** home からの相対 */
+  global: string;
+  /** cwd からの相対 */
+  project: string;
+  /** 正本（.agents/skills）を直接読むか。読むエージェントにはリンクを張らない */
+  readsCanonical: boolean;
+}
+
+// パスと readsCanonical は skills CLI 1.11.0 に合わせる
+// （getSupportedAgents と、内部の isUniversalAgent / readsCanonicalGlobally）。
+// Cursor / Gemini CLI / Codex は Global でも Project でも .agents/skills を直接読むので、
+// リンクが要るのは Claude Code だけ。
+const AGENT_DEFS: readonly AgentDef[] = [
+  {
+    id: 'claude',
+    name: 'Claude Code',
+    cliName: 'claude-code',
+    global: '.claude/skills',
+    project: '.claude/skills',
+    readsCanonical: false,
+  },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    cliName: 'cursor',
+    global: '.cursor/skills',
+    project: '.agents/skills',
+    readsCanonical: true,
+  },
+  {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    cliName: 'gemini-cli',
+    global: '.gemini/skills',
+    project: '.agents/skills',
+    readsCanonical: true,
+  },
+  {
+    id: 'codex',
+    name: 'Codex',
+    cliName: 'codex',
+    global: '.agents/skills',
+    project: '.agents/skills',
+    readsCanonical: true,
+  },
+];
+
+/** skills add で、リンク先を選ばなくても必ず渡すエージェント（正本に入れるため） */
+export const CANONICAL_AGENT: AgentId = 'codex';
+
+const CANONICAL_REL = '.agents/skills';
+
+function base(env: Env, scope: Scope): string {
+  return scope === 'global' ? env.home : env.cwd;
+}
+
+export function canonicalDir(env: Env, scope: Scope): string {
+  return path.join(base(env, scope), CANONICAL_REL);
+}
+
+export function backupDir(env: Env): string {
+  return path.join(env.home, '.agents', '.skills-ui-backup');
+}
+
+function def(id: AgentId): AgentDef {
+  const d = AGENT_DEFS.find((a) => a.id === id);
+  if (!d) throw new Error(`unknown agent: ${id}`);
+  return d;
+}
+
+export function agentDir(env: Env, id: AgentId, scope: Scope): string {
+  const d = def(id);
+  return path.join(base(env, scope), scope === 'global' ? d.global : d.project);
+}
+
+/** このエージェントは正本を直接読む（リンクは要らない） */
+export function readsCanonical(id: AgentId): boolean {
+  return def(id).readsCanonical;
+}
+
+/** このエージェントのフォルダが正本そのもの */
+export function isCanonicalDir(env: Env, id: AgentId, scope: Scope): boolean {
+  return agentDir(env, id, scope) === canonicalDir(env, scope);
+}
+
+export function agentConfigs(env: Env): AgentConfig[] {
+  return AGENT_DEFS.map((d) => ({
+    id: d.id,
+    name: d.name,
+    cliName: d.cliName,
+    globalDir: agentDir(env, d.id, 'global'),
+    projectDir: agentDir(env, d.id, 'project'),
+    canonicalIn: d.readsCanonical ? ['global', 'project'] : [],
+  }));
+}
+
+export function cliNameOf(id: AgentId): string {
+  return def(id).cliName;
+}
+
+export function symlinkType(env: Env): 'dir' | 'junction' {
+  return env.platform === 'win32' ? 'junction' : 'dir';
+}
