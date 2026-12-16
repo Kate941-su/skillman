@@ -1,6 +1,6 @@
 {
   "name": "@kaitokitaya/skillman",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Browse and manage local AI agent skills (SKILL.md) and rules for Claude Code, Cursor, Gemini CLI, and Codex in your browser",
   "keywords": [
     "skills",
