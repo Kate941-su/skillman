@@ -8,13 +8,19 @@ interface Loaded<T> {
   error: string | null;
 }
 
-/** endpoint（/api/skills・/api/rules）の一覧をスコープごとに読む */
-function useCatalog<T>(endpoint: string, scope: Scope) {
+/**
+ * endpoint（/api/skills・/api/rules）の一覧をスコープごとに読む。
+ * project が変わったら読み直す。Project スコープで project が無ければ読まない（空）
+ */
+function useCatalog<T>(endpoint: string, scope: Scope, project: string | null) {
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
-  const key = `${scope}:${version}`;
+  const enabled = scope === 'global' || project !== null;
+  const where = `${scope}:${project ?? ''}`;
+  const key = `${where}:${version}`;
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     api<T[]>(`${endpoint}?${qs({ scope })}`)
       .then((items) => {
@@ -32,26 +38,26 @@ function useCatalog<T>(endpoint: string, scope: Scope) {
     return () => {
       cancelled = true;
     };
-  }, [endpoint, scope, key]);
+  }, [endpoint, scope, key, enabled]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  // スコープを切り替えた直後は前のスコープの一覧を出さない
-  const sameScope = loaded?.key.startsWith(`${scope}:`) ?? false;
+  // スコープや Project を切り替えた直後は前の一覧を出さない
+  const sameScope = enabled && (loaded?.key.startsWith(`${where}:`) ?? false);
   return {
     items: sameScope ? loaded!.items : [],
-    loading: loaded?.key !== key,
+    loading: enabled && loaded?.key !== key,
     error: sameScope ? loaded!.error : null,
     reload,
     version,
   };
 }
 
-export function useSkills(scope: Scope) {
-  return useCatalog<SkillSummary>('/api/skills', scope);
+export function useSkills(scope: Scope, project: string | null) {
+  return useCatalog<SkillSummary>('/api/skills', scope, project);
 }
 
-export function useRules(scope: Scope) {
-  return useCatalog<RuleSummary>('/api/rules', scope);
+export function useRules(scope: Scope, project: string | null) {
+  return useCatalog<RuleSummary>('/api/rules', scope, project);
 }
 
 interface Searchable {

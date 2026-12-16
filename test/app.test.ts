@@ -9,10 +9,12 @@ import { makeSandbox, writeSkill, type Sandbox } from './helpers';
 const TOKEN = 'test-token';
 let sb: Sandbox;
 let calls: string[][];
+let cwds: string[];
 let app: ReturnType<typeof createApp>;
 
-const fakeRunner: SkillsRunner = async (args, { onLine }) => {
+const fakeRunner: SkillsRunner = async (args, { onLine, cwd }) => {
   calls.push(args);
+  cwds.push(cwd);
   if (args[0] === 'check') {
     onLine('stdout', '↑ tracked has an update');
     return 1;
@@ -24,6 +26,7 @@ const fakeRunner: SkillsRunner = async (args, { onLine }) => {
 beforeEach(async () => {
   sb = await makeSandbox();
   calls = [];
+  cwds = [];
   await writeSkill(path.join(sb.env.home, '.agents/skills/tracked'), 'tracked');
   await writeSkill(path.join(sb.env.home, '.claude/skills/mine'), 'mine');
   app = createApp({
@@ -47,6 +50,10 @@ function req(p: string, init: RequestInit = {}, headers: Record<string, string> 
       ...headers,
     },
   });
+}
+
+function projectHeader(p: string): Record<string, string> {
+  return { 'x-skillman-project': encodeURIComponent(p) };
 }
 
 describe('セキュリティ', () => {
@@ -159,13 +166,21 @@ describe('API', () => {
     expect(calls).toEqual([
       ['add', 'org/repo', '-g', '-y', '-a', 'claude-code', 'codex', '-s', '*'],
     ]);
+    // Project を選んでいないときの CLI はホームで動かす
+    expect(cwds).toEqual([sb.env.home]);
     calls = [];
-    const none = await req('/api/skills/add', {
-      method: 'POST',
-      body: JSON.stringify({ scope: 'project', repo: 'org/repo', agents: [] }),
-    });
+    cwds = [];
+    const none = await req(
+      '/api/skills/add',
+      {
+        method: 'POST',
+        body: JSON.stringify({ scope: 'project', repo: 'org/repo', agents: [] }),
+      },
+      projectHeader(sb.env.cwd),
+    );
     await none.text();
     expect(calls).toEqual([['add', 'org/repo', '-p', '-y', '-a', 'codex', '-s', '*']]);
+    expect(cwds).toEqual([sb.env.cwd]);
   });
 
   it('削除は lock に載っているスキルだけ', async () => {
@@ -227,5 +242,113 @@ describe('ルールの API', () => {
 
   it('ルール名に使えない文字は 400', async () => {
     expect((await req('/api/rules/..%2Fx?scope=global')).status).toBe(400);
+  });
+});
+
+describe('Project の選択', () => {
+  it('Project を選んでいなければ Global だけ。Project スコープは 400', async () => {
+    const ctx = (await (await req('/api/context')).json()) as { project: string | null };
+    expect(ctx.project).toBeNull();
+    expect((await req('/api/skills?scope=global')).status).toBe(200);
+    const res = await req('/api/skills?scope=project', {}, { 'x-skillman-locale': 'en' });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toMatch(/^Select a project/);
+    expect((await req('/api/rules?scope=project')).status).toBe(400);
+  });
+
+  it('ヘッダーで送った Project を見る（日本語のパスも）', async () => {
+    const proj = path.join(sb.root, 'プロジェクト');
+    await writeSkill(path.join(proj, '.agents/skills/p'), 'p');
+    const ctx = await (await req('/api/context', {}, projectHeader(proj))).json();
+    expect(ctx.project).toBe(proj);
+    expect(ctx.canonical.project).toBe(path.join(proj, '.agents/skills'));
+    const list = (await (
+      await req('/api/skills?scope=project', {}, projectHeader(proj))
+    ).json()) as SkillSummary[];
+    expect(list.map((s) => s.id)).toEqual(['p']);
+  });
+
+  it('無いフォルダ・相対パス・ホームは Project にできない', async () => {
+    for (const p of [path.join(sb.root, 'nope'), 'relative/dir', sb.env.home]) {
+      expect((await req('/api/skills?scope=global', {}, projectHeader(p))).status).toBe(400);
+    }
+    const file = path.join(sb.root, 'file.txt');
+    await fs.writeFile(file, 'x');
+    expect((await req('/api/context', {}, projectHeader(file))).status).toBe(400);
+  });
+
+  it('選んだ Project を最近の一覧に残す（新しい順、消えたフォルダは出さない）', async () => {
+    const a = path.join(sb.root, 'a');
+    const b = path.join(sb.root, 'b');
+    await fs.mkdir(a);
+    await fs.mkdir(b);
+    for (const p of [a, b, a]) {
+      const res = await req('/api/projects', { method: 'POST', body: JSON.stringify({ path: p }) });
+      expect(await res.json()).toMatchObject({ project: p });
+    }
+    let info = await (await req('/api/projects')).json();
+    expect(info).toEqual({ recent: [a, b], launch: null });
+    await fs.rm(b, { recursive: true });
+    info = await (await req('/api/projects')).json();
+    expect(info.recent).toEqual([a]);
+    await req('/api/projects', { method: 'DELETE', body: JSON.stringify({ path: a }) });
+    expect((await (await req('/api/projects')).json()).recent).toEqual([]);
+    const home = await req('/api/projects', {
+      method: 'POST',
+      body: JSON.stringify({ path: sb.env.home }),
+    });
+    expect(home.status).toBe(400);
+  });
+
+  it('フォルダの一覧（. で始まるものは出さず、Project らしいものに印）', async () => {
+    await fs.mkdir(path.join(sb.root, 'repo/.git'), { recursive: true });
+    await fs.mkdir(path.join(sb.root, 'plain'));
+    await fs.mkdir(path.join(sb.root, '.hidden'));
+    await fs.writeFile(path.join(sb.root, 'file.txt'), 'x');
+    const res = await req(`/api/projects/dirs?path=${encodeURIComponent(sb.root)}`);
+    const listing = await res.json();
+    expect(listing.path).toBe(sb.root);
+    expect(listing.parent).toBe(path.dirname(sb.root));
+    expect(
+      listing.entries.map((e: { name: string; project: boolean }) => [e.name, e.project]),
+    ).toEqual([
+      ['home', true],
+      ['plain', false],
+      ['project', false],
+      ['repo', true],
+    ]);
+    const missing = await req(`/api/projects/dirs?path=${encodeURIComponent(sb.root + '/nope')}`);
+    expect(missing.status).toBe(404);
+  });
+
+  it('起動時の Project を返す', async () => {
+    const launched = createApp({
+      env: sb.env,
+      token: TOKEN,
+      loadLock: async () => new Map(),
+      runSkills: fakeRunner,
+      skillsCliVersion: 'test',
+      launchProject: sb.env.cwd,
+      state: {},
+    });
+    const res = await launched.request('http://127.0.0.1:3456/api/projects', {
+      headers: { host: '127.0.0.1:3456', 'x-skillman-token': TOKEN },
+    });
+    expect((await res.json()).launch).toBe(sb.env.cwd);
+  });
+
+  it('check の結果は Project ごとに持つ', async () => {
+    const res = await req(
+      '/api/skills/update',
+      { method: 'POST', body: JSON.stringify({ scope: 'global', checkOnly: true }) },
+      projectHeader(sb.env.cwd),
+    );
+    await res.text();
+    const withProject = (await (
+      await req('/api/skills?scope=global', {}, projectHeader(sb.env.cwd))
+    ).json()) as SkillSummary[];
+    expect(withProject.find((s) => s.id === 'tracked')!.hasUpdate).toBe(true);
+    const without = (await (await req('/api/skills?scope=global')).json()) as SkillSummary[];
+    expect(without.find((s) => s.id === 'tracked')!.hasUpdate).toBeUndefined();
   });
 });

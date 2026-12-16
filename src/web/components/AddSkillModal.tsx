@@ -107,10 +107,18 @@ export function AddSkillModal({
             >
               {(['global', 'project'] as const).map((s) => (
                 <div key={s} className="flex items-center gap-2">
-                  <RadioGroupItem value={s} id={`add-scope-${s}`} />
+                  <RadioGroupItem
+                    value={s}
+                    id={`add-scope-${s}`}
+                    disabled={s === 'project' && !ctx.project}
+                  />
                   <Label htmlFor={`add-scope-${s}`} className="font-normal">
                     {s === 'global' ? 'Global' : 'Project'}
-                    <PathText>{tildify(ctx.canonical[s], ctx.home)}</PathText>
+                    <PathText>
+                      {s === 'project' && !ctx.project
+                        ? t('web.project.needed')
+                        : tildify(ctx.canonical[s], ctx.home)}
+                    </PathText>
                   </Label>
                 </div>
               ))}

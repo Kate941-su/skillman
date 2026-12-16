@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, LOCALE_HEADER, type Locale } from '../shared/i18n';
-import type { CliEvent } from '../shared/types';
+import { PROJECT_HEADER, type CliEvent } from '../shared/types';
 
 const TOKEN_KEY = 'skillman-token';
 
@@ -17,10 +17,16 @@ function initToken(): string {
 
 const token = initToken();
 let locale: Locale = DEFAULT_LOCALE;
+let project: string | null = null;
 
 /** サーバーのエラーメッセージの言語（I18nProvider が決める） */
 export function setApiLocale(l: Locale): void {
   locale = l;
+}
+
+/** 選んでいる Project（App が決める）。リクエストごとにサーバーへ送る */
+export function setApiProject(p: string | null): void {
+  project = p;
 }
 
 export class ApiRequestError extends Error {
@@ -48,6 +54,8 @@ function headers(): HeadersInit {
     'x-skillman-token': token,
     [LOCALE_HEADER]: locale,
     'content-type': 'application/json',
+    // ヘッダーには ASCII しか書けないので、日本語などを含むパスはエンコードして送る
+    ...(project ? { [PROJECT_HEADER]: encodeURIComponent(project) } : {}),
   };
 }
 
