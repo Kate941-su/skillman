@@ -22,12 +22,19 @@ interface AgentDef {
   project: string;
   /** 正本（.agents/skills）を直接読むか。読むエージェントにはリンクを張らない */
   readsCanonical: boolean;
+  /**
+   * Project で、正本とは別に自分のフォルダとして見る場所（cwd からの相対）。
+   * skills CLI は使わない（CLI の Project の置き場所は `project`）が、エージェント本体は読むので、
+   * 手で置いたスキルを一覧に出し、正本へ移せるようにする。
+   */
+  projectOwn?: string;
 }
 
 // パスと readsCanonical は skills CLI 1.11.0 に合わせる
 // （getSupportedAgents と、内部の isUniversalAgent / readsCanonicalGlobally）。
 // Cursor / Gemini CLI / Codex は Global でも Project でも .agents/skills を直接読むので、
 // リンクが要るのは Claude Code だけ。
+// Cursor は Project でも .cursor/skills を読むので、skillman はそこも見る（projectOwn。CLI の定義とは別）。
 const AGENT_DEFS: readonly AgentDef[] = [
   {
     id: 'claude',
@@ -44,6 +51,7 @@ const AGENT_DEFS: readonly AgentDef[] = [
     global: '.cursor/skills',
     project: '.agents/skills',
     readsCanonical: true,
+    projectOwn: '.cursor/skills',
   },
   {
     id: 'gemini',
@@ -86,9 +94,20 @@ function def(id: AgentId): AgentDef {
   return d;
 }
 
-export function agentDir(env: Env, id: AgentId, scope: Scope): string {
+/** skills CLI がこのエージェントに使うフォルダ */
+function cliSkillsDir(env: Env, id: AgentId, scope: Scope): string {
   const d = def(id);
   return path.join(base(env, scope), scope === 'global' ? d.global : d.project);
+}
+
+/**
+ * このエージェント自身のフォルダ（一覧で見る・リンクを張る／外す・正本へ移す元）。
+ * ふつうは CLI と同じ。Project で projectOwn があればそこ（Cursor の .cursor/skills）。
+ */
+export function agentDir(env: Env, id: AgentId, scope: Scope): string {
+  const own = def(id).projectOwn;
+  if (scope === 'project' && own) return path.join(env.cwd, own);
+  return cliSkillsDir(env, id, scope);
 }
 
 /** このエージェントは正本を直接読む（リンクは要らない） */
@@ -106,8 +125,8 @@ export function agentConfigs(env: Env): AgentConfig[] {
     id: d.id,
     name: d.name,
     cliName: d.cliName,
-    globalDir: agentDir(env, d.id, 'global'),
-    projectDir: agentDir(env, d.id, 'project'),
+    globalDir: cliSkillsDir(env, d.id, 'global'),
+    projectDir: cliSkillsDir(env, d.id, 'project'),
     canonicalIn: d.readsCanonical ? ['global', 'project'] : [],
   }));
 }

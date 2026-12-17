@@ -72,6 +72,19 @@ describe('adoptSkill', () => {
     );
   });
 
+  it('Project の Cursor（.cursor/skills）から正本へ移せる', async () => {
+    const cur = path.join(sb.env.cwd, '.cursor/skills/pcur');
+    await writeSkill(cur, 'pcur');
+    const r = await adoptSkill(sb.env, 'project', 'pcur', 'cursor', now);
+    expect(r.canonicalPath).toBe(path.join(sb.env.cwd, '.agents/skills/pcur'));
+    expect(r.linkPath).toBeUndefined();
+    await expect(fs.lstat(cur)).rejects.toThrow();
+    const list = await listSkillSummaries(sb.env, 'project', { lock: new Map() });
+    const s = list.find((x) => x.id === 'pcur')!;
+    expect(s.status).toBe('managed');
+    expect(s.links.find((l) => l.agentId === 'cursor')!.state).toBe('canonical');
+  });
+
   it('リンクを張るところで失敗したら元に戻す', async () => {
     vi.spyOn(fs, 'symlink').mockRejectedValueOnce(new Error('boom'));
     await expect(adoptSkill(sb.env, 'global', 'mine', 'claude', now)).rejects.toThrow('boom');

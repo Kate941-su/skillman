@@ -77,6 +77,30 @@ describe('project スコープ', () => {
     const [s] = await listSkillSummaries(sb.env, 'project', noExtras);
     expect(s!.links.map((l) => l.state)).toEqual(['none', 'canonical', 'canonical', 'canonical']);
   });
+
+  it('Cursor は .cursor/skills も見る（未管理・競合・正本と同じもののリンク）', async () => {
+    const c = sb.env.cwd;
+    await writeSkill(path.join(c, '.cursor/skills/cur'), 'cur');
+    await writeSkill(path.join(c, '.agents/skills/dup'), 'dup');
+    await writeSkill(path.join(c, '.cursor/skills/dup'), 'dup');
+    await writeSkill(path.join(c, '.agents/skills/both'), 'both');
+    await fs.symlink(path.join(c, '.agents/skills/both'), path.join(c, '.cursor/skills/both'));
+    const list = await listSkillSummaries(sb.env, 'project', noExtras);
+    const byId = Object.fromEntries(list.map((s) => [s.id, s]));
+    const cursor = (id: string) => byId[id]!.links.find((l) => l.agentId === 'cursor')!;
+
+    expect(byId.cur!.status).toBe('unmanaged');
+    expect(byId.cur!.rootPath).toBe(path.join(c, '.cursor/skills/cur'));
+    expect(cursor('cur')).toMatchObject({
+      state: 'real',
+      path: path.join(c, '.cursor/skills/cur'),
+    });
+    expect(byId.dup!.status).toBe('conflict');
+    expect(byId.both!.status).toBe('managed');
+    expect(cursor('both').state).toBe('linked');
+    // Gemini は .gemini/skills を見ない（正本だけ）
+    expect(byId.cur!.links.find((l) => l.agentId === 'gemini')!.state).toBe('none');
+  });
 });
 
 describe('getSkillDetail', () => {
