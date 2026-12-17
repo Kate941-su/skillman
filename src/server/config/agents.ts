@@ -34,7 +34,7 @@ interface AgentDef {
 // （getSupportedAgents と、内部の isUniversalAgent / readsCanonicalGlobally）。
 // Cursor / Gemini CLI / Codex は Global でも Project でも .agents/skills を直接読むので、
 // リンクが要るのは Claude Code だけ。
-// Cursor は Project でも .cursor/skills を読むので、skillman はそこも見る（projectOwn。CLI の定義とは別）。
+// Cursor / Gemini CLI は Project でも .cursor/skills / .gemini/skills を読むので、skillman はそこも見る（projectOwn。CLI の定義とは別）。
 const AGENT_DEFS: readonly AgentDef[] = [
   {
     id: 'claude',
@@ -60,6 +60,7 @@ const AGENT_DEFS: readonly AgentDef[] = [
     global: '.gemini/skills',
     project: '.agents/skills',
     readsCanonical: true,
+    projectOwn: '.gemini/skills',
   },
   {
     id: 'codex',
@@ -102,7 +103,7 @@ function cliSkillsDir(env: Env, id: AgentId, scope: Scope): string {
 
 /**
  * このエージェント自身のフォルダ（一覧で見る・リンクを張る／外す・正本へ移す元）。
- * ふつうは CLI と同じ。Project で projectOwn があればそこ（Cursor の .cursor/skills）。
+ * ふつうは CLI と同じ。Project で projectOwn があればそこ（Cursor の .cursor/skills、Gemini CLI の .gemini/skills）。
  */
 export function agentDir(env: Env, id: AgentId, scope: Scope): string {
   const own = def(id).projectOwn;

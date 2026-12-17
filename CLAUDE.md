@@ -33,7 +33,7 @@
 - **Project は画面で選ぶ。** サーバーは Project を持たず、画面が `x-skillman-project` ヘッダー（`encodeURIComponent` したパス）でリクエストごとに送る（タブごとに別の Project を開ける）。`index.ts` のミドルウェアが `resolveProject` で確かめて `c.get('env')`（`cwd` = Project。無ければホーム）を作る。ルートでは `deps.env` ではなく `c.get('env')` を使い、スコープは `parseScopeFor`（Project 未選択なら 400）で読む。ホームは Global と同じ場所なので Project にできない。起動時の `--cwd`（無ければホーム以外で起動したときの今いるフォルダ）は `launchProject` として画面に渡すだけ。最近の Project は `~/.agents/.skillman-projects.json`。`skills check` の結果は Project ごとに持つ
 - **正本**は `~/.agents/skills`（Global）と `<cwd>/.agents/skills`（Project。`cwd` は選んだ Project）
 - **リンクが要るのは Claude Code だけ。** skills CLI 1.11.0 では Cursor・Gemini CLI・Codex は Global でも Project でも正本を直接読む（`config/agents.ts` の `readsCanonical`）。この 3 つにリンクを張ると同じスキルが 2 回見えるので、張らない（残っているリンクを外すことだけできる）。CLI を上げたらここが変わっていないか確かめる
-- Project の Cursor は、CLI の定義（`.agents/skills`）とは別に `.cursor/skills` も見る（`AgentDef.projectOwn`。`agentDir` はここを返し、一覧・リンクを外す・正本へ移すに使う。`agentConfigs` の `projectDir` は CLI どおり）。Global の Cursor と同じ扱いで、ここにはリンクを張らない。Gemini CLI の Project の `.gemini/skills` は見ていない
+- Project の Cursor と Gemini CLI は、CLI の定義（`.agents/skills`）とは別に `.cursor/skills`・`.gemini/skills` も見る（`AgentDef.projectOwn`。`agentDir` はここを返し、一覧・リンクを外す・正本へ移すに使う。`agentConfigs` の `projectDir` は CLI どおり）。Global のときと同じ扱いで、ここにはリンクを張らない
 - 一覧は正本と各エージェントのフォルダを合わせて作る。`SKILL.md` のあるフォルダだけがスキル。`.` で始まるものと `synced`（Claude の同期フォルダ）は除く
 - エージェント側の実体フォルダ（未管理）は「正本へ移す」で移せる: コピー → 照合 → 元を `~/.agents/.skillman-backup/<日時>/` へ退避 → 元の場所にリンク。失敗したら戻す。元のフォルダは消さない
 - リンクは `createLink`（`services/symlink.ts`）で張り、リンク先は相対パスで書く（Project をコミットしても切れないように。リンクを置くフォルダと正本のフォルダの realpath から計算する。Windows の junction だけ絶対パス）。前に絶対パスで張ったリンクも `linked` と見なす
