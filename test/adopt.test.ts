@@ -85,6 +85,19 @@ describe('adoptSkill', () => {
     expect(s.links.find((l) => l.agentId === 'cursor')!.state).toBe('canonical');
   });
 
+  it('Project の Gemini CLI（.gemini/skills）から正本へ移せる', async () => {
+    const gem = path.join(sb.env.cwd, '.gemini/skills/pgem');
+    await writeSkill(gem, 'pgem');
+    const r = await adoptSkill(sb.env, 'project', 'pgem', 'gemini', now);
+    expect(r.canonicalPath).toBe(path.join(sb.env.cwd, '.agents/skills/pgem'));
+    expect(r.linkPath).toBeUndefined();
+    await expect(fs.lstat(gem)).rejects.toThrow();
+    const list = await listSkillSummaries(sb.env, 'project', { lock: new Map() });
+    const s = list.find((x) => x.id === 'pgem')!;
+    expect(s.status).toBe('managed');
+    expect(s.links.find((l) => l.agentId === 'gemini')!.state).toBe('canonical');
+  });
+
   it('リンクを張るところで失敗したら元に戻す', async () => {
     vi.spyOn(fs, 'symlink').mockRejectedValueOnce(new Error('boom'));
     await expect(adoptSkill(sb.env, 'global', 'mine', 'claude', now)).rejects.toThrow('boom');

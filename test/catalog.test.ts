@@ -98,8 +98,28 @@ describe('project スコープ', () => {
     expect(byId.dup!.status).toBe('conflict');
     expect(byId.both!.status).toBe('managed');
     expect(cursor('both').state).toBe('linked');
-    // Gemini は .gemini/skills を見ない（正本だけ）
+    // Cursor のフォルダにあるものは Gemini からは見えない
     expect(byId.cur!.links.find((l) => l.agentId === 'gemini')!.state).toBe('none');
+  });
+
+  it('Gemini CLI は .gemini/skills も見る（未管理・競合）', async () => {
+    const c = sb.env.cwd;
+    await writeSkill(path.join(c, '.gemini/skills/gem'), 'gem');
+    await writeSkill(path.join(c, '.agents/skills/gdup'), 'gdup');
+    await writeSkill(path.join(c, '.gemini/skills/gdup'), 'gdup');
+    const list = await listSkillSummaries(sb.env, 'project', noExtras);
+    const byId = Object.fromEntries(list.map((s) => [s.id, s]));
+    const gemini = (id: string) => byId[id]!.links.find((l) => l.agentId === 'gemini')!;
+
+    expect(byId.gem!.status).toBe('unmanaged');
+    expect(byId.gem!.rootPath).toBe(path.join(c, '.gemini/skills/gem'));
+    expect(gemini('gem')).toMatchObject({
+      state: 'real',
+      path: path.join(c, '.gemini/skills/gem'),
+    });
+    expect(byId.gem!.links.find((l) => l.agentId === 'cursor')!.state).toBe('none');
+    expect(byId.gdup!.status).toBe('conflict');
+    expect(gemini('gdup').state).toBe('real');
   });
 });
 
